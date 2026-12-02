@@ -80,6 +80,24 @@ python bench/run_vllm_bench.py --llama
 python bench/run_vllm_bench.py --llama --mode ar
 ```
 
+### SSD on agent workloads (suffix methods)
+Five agent workloads, 40 prompts each, from the private HF dataset `jaxon3062/ssd-agent-workloads`
+(or a local copy via `--agent_data` / `SSD_AGENT_DATA`). Each row is a message list, rendered with the
+target's chat template. `run_agent_bench.py` runs `bench.py` once per workload and mode
+(`base` = pure SSD, `fanout` = `--suffix`, `sdraft` = `--suffix_draft miss`, `both`) and writes
+`results.csv` and `speedup.txt` (each mode / base) to `--out`. Default: 512 new tokens, Qwen3 thinking off.
+```bash
+python bench/run_agent_bench.py --qwen --smoke            # 10 prompts of one workload, every mode
+python bench/run_agent_bench.py --qwen                    # Qwen3-32B, TP=2 + draft (3 GPUs), all workloads
+python bench/run_agent_bench.py --llama --size 70         # Llama-3.1-70B, TP=4 + draft (5 GPUs)
+python bench/run_agent_bench.py --qwen --agent openhands --modes base fanout --wandb --group agent
+
+# One run directly:
+python -O bench/bench.py --qwen --size 32 --gpus 3 --spec --async --k 7 --f 3 --b 1 --temp 0 \
+    --numseqs 40 --max_model_len 16384 --agent openhands --suffix
+```
+`bench/build_agent_dataset.py` rebuilds the dataset from `offline_suffix_proxy.py` output.
+
 ## Troubleshooting
 
 If you see Triton errors like `OSError: [Errno 116] Stale file handle`, set cache dirs to local disk (not network filesystems):

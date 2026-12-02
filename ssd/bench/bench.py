@@ -9,7 +9,7 @@ from ssd import LLM, SamplingParams
 from ssd.engine.llm_engine import METRICS
 from transformers import AutoTokenizer
 import wandb
-from bench_helpers import get_model_paths, generate_benchmark_inputs
+from bench_helpers import get_model_paths, generate_benchmark_inputs, AGENT_CONFIGS
 
 
 def parse_arguments():
@@ -69,6 +69,10 @@ def parse_arguments():
     parser.add_argument("--prompt_offset", type=int, default=0, help="Skip first N prompts per dataset (for variance testing)")
     parser.add_argument("--all", action="store_true", help="Use numseqs from each dataset (union dataset with numseqs*4 total)")
     parser.add_argument("--chat_template", action="store_true", help="Wrap dataset prompts in chat template before tokenizing")
+    parser.add_argument("--agent", type=str, choices=AGENT_CONFIGS, default=None,
+                        help="Use agent-workload prompts (message lists, rendered with the target's chat template)")
+    parser.add_argument("--agent_data", type=str, default=os.environ.get("SSD_AGENT_DATA", "jaxon3062/ssd-agent-workloads"),
+                        help="HF dataset repo id or local dir for --agent (env SSD_AGENT_DATA)")
 
     # Debugging and logging
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
@@ -112,7 +116,9 @@ def create_run_name(args):
     ultrafeedback_str = "_ultrafeedback" if args.ultrafeedback else ""
     random_str = "_random" if args.random else ""
     all_str = "_all" if args.all else ""
-    gsm_str = "_gsm" if not args.example and not args.humaneval and not args.alpaca and not args.c4 and not args.ultrafeedback and not args.random and not args.all else ""
+    gsm_str = "_gsm" if not args.example and not args.humaneval and not args.alpaca and not args.c4 and not args.ultrafeedback and not args.random and not args.all and not args.agent else ""
+    if args.agent:
+        all_str += f"_agent-{args.agent}"
     sampler_x_str = f"_sampler_x{args.x}" if args.x else ""
 
     temp_str = f"_temp{args.temp}"
@@ -161,6 +167,7 @@ def initialize_wandb(args, run_name):
             "eager": args.eager,
             "example_mode": args.example,
             "humaneval_mode": args.humaneval,
+            "agent_config": args.agent,
             "alpaca_mode": args.alpaca,
             "c4_mode": args.c4,
             "ultrafeedback_mode": args.ultrafeedback,

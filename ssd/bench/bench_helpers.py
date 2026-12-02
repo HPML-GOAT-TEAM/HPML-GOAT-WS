@@ -193,6 +193,35 @@ def load_dataset_token_ids(
         return None
 
 
+AGENT_CONFIGS = ["openhands", "swe_agent", "apigen_mt", "hermes_fc", "agentinstruct_os_db"]
+
+
+def load_agent_token_ids(config: str, source: str, num_prompts: int, max_prompt_len: int,
+                         model_path: str) -> List[List[int]]:
+    """Agent-workload prompts (bench/build_agent_dataset.py): each row's message list rendered
+    with the target's own chat template, thinking off. source: an HF dataset repo id or a local copy of it.
+    Prompts longer than max_prompt_len are skipped (reported), so every run fits the context."""
+    import pyarrow.parquet as pq
+    rel = f"{config}/test-00000-of-00001.parquet"
+    if os.path.isdir(source):
+        path = os.path.join(source, rel)
+    else:
+        from huggingface_hub import hf_hub_download
+        path = hf_hub_download(source, rel, repo_type="dataset")
+    tokenizer = AutoTokenizer.from_pretrained(model_path)
+    prompts = []
+    for msgs in pq.read_table(path, columns=["messages"]).column(0).to_pylist()[:num_prompts]:
+        # enable_thinking=False: Qwen3 answers directly, like the recorded agents; other templates ignore it
+        text = tokenizer.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False, enable_thinking=False)
+        prompts.append(tokenizer.encode(text, add_special_tokens=False))  # template already has BOS
+    kept = [p for p in prompts if len(p) <= max_prompt_len]
+    if len(kept) < len(prompts):
+        print(f"[agent] {config}: skipped {len(prompts) - len(kept)} of {len(prompts)} prompts "
+              f"longer than {max_prompt_len} tokens (--max_model_len minus --output_len)")
+    assert kept, f"{config}: no prompt fits; raise --max_model_len"
+    return kept
+
+
 def load_all_dataset_token_ids(
     model_path: str,
     num_prompts_per_dataset: int,
@@ -250,6 +279,10 @@ def generate_benchmark_inputs(
         tokenizer = AutoTokenizer.from_pretrained(model_path)
         string_prompts = selected_prompts
         return string_prompts, None, selected_prompts
+
+    if getattr(args, "agent", None):
+        return None, load_agent_token_ids(args.agent, args.agent_data, args.numseqs,
+                                          args.max_model_len - args.output_len, model_path), None
 
     if getattr(args, "random", False):
         prompt_token_ids = [[randint(0, 10000) for _ in range(

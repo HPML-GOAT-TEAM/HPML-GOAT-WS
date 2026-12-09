@@ -1,0 +1,5 @@
+workload                 fanout/base   sdraft/base
+swe_agent                      0.979         1.010
+apigen_mt                      0.983         1.026
+hermes_fc                      0.982         1.009
+agentinstruct_os_db            1.000         1.018

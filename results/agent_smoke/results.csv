@@ -1,0 +1,4 @@
+workload,mode,numseqs,output_len,decode_tok_s,tokens_per_step,accept_frac,cache_hits,suffix_draft_rows
+agentinstruct_os_db,base,10,512,113,3.88,0.41,0.77,
+agentinstruct_os_db,fanout,10,512,115,3.88,0.41,0.82,
+agentinstruct_os_db,sdraft,10,512,120,3.99,0.43,0.80,0.06

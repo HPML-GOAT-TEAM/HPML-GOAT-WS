@@ -217,7 +217,7 @@ def load_agent_token_ids(config: str, source: str, num_prompts: int, max_prompt_
     kept = [p for p in prompts if len(p) <= max_prompt_len]
     if len(kept) < len(prompts):
         print(f"[agent] {config}: skipped {len(prompts) - len(kept)} of {len(prompts)} prompts "
-              f"longer than {max_prompt_len} tokens (--max_model_len minus --output_len)")
+              f"longer than {max_prompt_len} tokens (--max_model_len minus --output_len and the SSD lookahead)")
     assert kept, f"{config}: no prompt fits; raise --max_model_len"
     return kept
 
@@ -281,8 +281,15 @@ def generate_benchmark_inputs(
         return string_prompts, None, selected_prompts
 
     if getattr(args, "agent", None):
+        # The scheduler also reserves a lookahead past the sequence each step (scheduler.py,
+        # compute_megaspec_lookahead); a prompt without room for it is preempted forever.
+        k = args.k
+        if getattr(args, "async", False):
+            lookahead = k + 1 + k * (sum(args.flh) if args.flh else args.f * (k + 1))
+        else:
+            lookahead = k + 1 if args.spec else 1
         return None, load_agent_token_ids(args.agent, args.agent_data, args.numseqs,
-                                          args.max_model_len - args.output_len, model_path), None
+                                          args.max_model_len - args.output_len - lookahead, model_path), None
 
     if getattr(args, "random", False):
         prompt_token_ids = [[randint(0, 10000) for _ in range(

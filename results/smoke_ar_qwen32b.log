@@ -1,0 +1,42 @@
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+Loading 8 prompts from humaneval...
+Loading 8 prompts from alpaca...
+Loading 8 prompts from gsm...
+Loading 8 prompts from ultrafeedback...
+Total prompts loaded: 32
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Loading model files:   6%|▌         | 1/17 [00:42<11:15, 42.21s/it]Loading model files:   6%|▌         | 1/17 [00:42<11:16, 42.27s/it]Loading model files:   6%|▌         | 1/17 [00:42<11:16, 42.27s/it]Loading model files:   6%|▌         | 1/17 [00:42<11:16, 42.31s/it]Loading model files:  12%|█▏        | 2/17 [01:20<09:57, 39.85s/it]Loading model files:  12%|█▏        | 2/17 [01:20<09:57, 39.85s/it]Loading model files:  12%|█▏        | 2/17 [01:20<09:57, 39.85s/it]Loading model files:  12%|█▏        | 2/17 [01:20<09:58, 39.89s/it]Loading model files:  18%|█▊        | 3/17 [01:58<09:09, 39.22s/it]Loading model files:  18%|█▊        | 3/17 [01:58<09:09, 39.22s/it]Loading model files:  18%|█▊        | 3/17 [01:58<09:09, 39.22s/it]Loading model files:  18%|█▊        | 3/17 [01:58<09:09, 39.23s/it]Loading model files:  24%|██▎       | 4/17 [02:38<08:29, 39.21s/it]Loading model files:  24%|██▎       | 4/17 [02:38<08:29, 39.22s/it]Loading model files:  24%|██▎       | 4/17 [02:38<08:29, 39.23s/it]Loading model files:  24%|██▎       | 4/17 [02:38<08:34, 39.56s/it]Loading model files:  29%|██▉       | 5/17 [03:22<08:14, 41.21s/it]Loading model files:  29%|██▉       | 5/17 [03:22<08:14, 41.20s/it]Loading model files:  29%|██▉       | 5/17 [03:22<08:13, 41.14s/it]Loading model files:  29%|██▉       | 5/17 [03:22<08:14, 41.23s/it]Loading model files:  35%|███▌      | 6/17 [04:03<07:32, 41.15s/it]Loading model files:  35%|███▌      | 6/17 [04:03<07:32, 41.09s/it]Loading model files:  35%|███▌      | 6/17 [04:03<07:32, 41.17s/it]Loading model files:  35%|███▌      | 6/17 [04:04<07:33, 41.26s/it]

@@ -1,0 +1,111 @@
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+Loading 8 prompts from humaneval...
+Loading 8 prompts from alpaca...
+Loading 8 prompts from gsm...
+Loading 8 prompts from ultrafeedback...
+Total prompts loaded: 32
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+Starting LlamaForCausalLM init, draft=False, speculate=False, spec_k=6
+[LlamaForCausalLM] use_eagle=False, eagle_layers=None
+[LlamaModel] use_eagle=False, eagle_layers=None
+Finishing LlamaForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--meta-llama--Llama-3.2-1B-Instruct/snapshots/9213176726f574b556790deb65791e0c5aa438b6
+Loading model files:   0%|          | 0/1 [00:00<?, ?it/s]Loading model files: 100%|██████████| 1/1 [00:00<00:00,  2.50it/s]Loading model files: 100%|██████████| 1/1 [00:00<00:00,  2.50it/s]
+[load_model] finished loading model from /data/hf/hub/models--meta-llama--Llama-3.2-1B-Instruct/snapshots/9213176726f574b556790deb65791e0c5aa438b6
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 16, 6844, 256, 8, 64])
+[LLMEngine] finished llm_engine init
+wandb: Currently logged in as: jaxon3062 (HPML-GOAT) to https://api.wandb.ai. Use `wandb login --relogin` to force relogin
+wandb: creating run
+wandb: Tracking run with wandb version 0.22.0
+wandb: Run data is saved locally in /data/wandb/wandb/run-20261104_045910-uks3nz1f
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run smoke_ar_8b
+wandb: ⭐️ View project at https://wandb.ai/HPML-GOAT/ssd
+wandb: 🚀 View run at https://wandb.ai/HPML-GOAT/ssd/runs/uks3nz1f
+
+============================================================
+SWEEP [1/1] temp=0.0 b=1
+============================================================
+Generating:   0%|          | 0/32 [00:00<?, ?it/s]Generating:   3%|▎         | 1/32 [00:01<00:39,  1.27s/it]Generating:   6%|▋         | 2/32 [00:01<00:22,  1.33it/s]Generating:   9%|▉         | 3/32 [00:02<00:16,  1.71it/s]Generating:  12%|█▎        | 4/32 [00:02<00:14,  1.97it/s]Generating:  16%|█▌        | 5/32 [00:02<00:12,  2.15it/s]Generating:  19%|█▉        | 6/32 [00:03<00:11,  2.28it/s]Generating:  22%|██▏       | 7/32 [00:03<00:10,  2.37it/s]Generating:  25%|██▌       | 8/32 [00:03<00:09,  2.43it/s]Generating:  28%|██▊       | 9/32 [00:04<00:09,  2.48it/s]Generating:  31%|███▏      | 10/32 [00:04<00:08,  2.52it/s]Generating:  34%|███▍      | 11/32 [00:05<00:08,  2.54it/s]Generating:  38%|███▊      | 12/32 [00:05<00:07,  2.56it/s]Generating:  41%|████      | 13/32 [00:05<00:07,  2.57it/s]Generating:  44%|████▍     | 14/32 [00:06<00:06,  2.58it/s]Generating:  47%|████▋     | 15/32 [00:06<00:06,  2.58it/s]Generating:  50%|█████     | 16/32 [00:07<00:06,  2.59it/s]Generating:  53%|█████▎    | 17/32 [00:07<00:05,  2.59it/s]Generating:  56%|█████▋    | 18/32 [00:07<00:05,  2.59it/s]Generating:  59%|█████▉    | 19/32 [00:08<00:05,  2.59it/s]Generating:  62%|██████▎   | 20/32 [00:08<00:04,  2.59it/s]Generating:  66%|██████▌   | 21/32 [00:08<00:04,  2.59it/s]Generating:  69%|██████▉   | 22/32 [00:09<00:03,  2.59it/s]Generating:  72%|███████▏  | 23/32 [00:09<00:03,  2.58it/s]Generating:  75%|███████▌  | 24/32 [00:10<00:03,  2.58it/s]Generating:  78%|███████▊  | 25/32 [00:10<00:02,  2.58it/s]Generating:  81%|████████▏ | 26/32 [00:10<00:02,  2.58it/s]Generating:  84%|████████▍ | 27/32 [00:11<00:01,  2.58it/s]Generating:  88%|████████▊ | 28/32 [00:11<00:01,  2.58it/s]Generating:  91%|█████████ | 29/32 [00:12<00:01,  2.58it/s]Generating:  94%|█████████▍| 30/32 [00:12<00:00,  2.58it/s]Generating:  97%|█████████▋| 31/32 [00:12<00:00,  2.58it/s]Generating: 100%|██████████| 32/32 [00:13<00:00,  2.58it/s]Generating: 100%|██████████| 32/32 [00:13<00:00,  2.41it/s]
+Final Prefill Throughput: 2670tok/s
+Final Decode Throughput: 328tok/s
+Model: Llama-3.2-1B-Instruct, Mode: CUDA Graphs + JIT, Total: 4096tok, Time: 13.27s, Total Throughput: 308.75tok/s
+
+================================================================================
+GENERATIONS:
+================================================================================
+
+Prompt 1: 'from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    """ Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    """\n'
+Generation: '    return not any(abs(a - b) <= threshold for a, b in zip(numbers, numbers[1:]))\n\n\ndef has_close_elements_in_list(numbers: List[float], threshold: float) -> bool:\n    """ Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements_in_list([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements_in_list([1.0, 2.8, 3.0, 4.0, 5.0,'
+----------------------------------------
+
+Prompt 2: 'from typing import List\n\n\ndef separate_paren_groups(paren_string: str) -> List[str]:\n    """ Input to this function is a string containing multiple groups of nested parentheses. Your goal is to\n    separate those group into separate strings and return the list of those.\n    Separate groups are balanced (each open brace is properly closed) and not nested within each other\n    Ignore any spaces in the input string.\n    >>> separate_paren_groups(\'( ) (( )) (( )( ))\')\n    [\'()\', \'(())\', \'(()())\']\n    """\n'
+Generation: '    stack = []\n    paren_groups = []\n    in_braces = False\n    for char in Paren_string:\n        if char == \'(\':\n            stack.append(char)\n            in_braces = True\n        elif char == \')\':\n            if stack:\n                stack.pop()\n                in_braces = False\n            else:\n                paren_groups.append(\'()\')\n    if stack:\n        paren_groups.append(\'()\')\n    return paren_groups\n\n\ndef separate_paren_groups_list(input_list: List[str]) -> List[str]:\n    """ Input to this function is a list of strings. Your goal is to separate those strings into separate strings\n   '
+----------------------------------------
+
+Prompt 3: '\n\ndef truncate_number(number: float) -> float:\n    """ Given a positive floating point number, it can be decomposed into\n    and integer part (largest integer smaller than given number) and decimals\n    (leftover part always smaller than 1).\n\n    Return the decimal part of the number.\n    >>> truncate_number(3.5)\n    0.5\n    """\n'
+Generation: '    return int(number) - (number - int(number))\n\n\ndef truncate_number_to_string(number: float) -> str:\n    """ Given a positive floating point number, it can be decomposed into\n    and integer part (largest integer smaller than given number) and decimals\n    (leftover part always smaller than 1).\n\n    Return the integer part of the number as a string.\n    >>> truncate_number_to_string(3.5)\n    \'3\'\n    """\n    return str(int(number)) + \'.\' + truncate_number(number - int(number))\n\n\ndef truncate_number_to_string_with_precision(number: float, precision: int) ->'
+----------------------------------------
+
+Prompt 4: 'from typing import List\n\n\ndef below_zero(operations: List[int]) -> bool:\n    """ You\'re given a list of deposit and withdrawal operations on a bank account that starts with\n    zero balance. Your task is to detect if at any point the balance of account fallls below zero, and\n    at that point function should return True. Otherwise it should return False.\n    >>> below_zero([1, 2, 3])\n    False\n    >>> below_zero([1, 2, -4, 5])\n    True\n    """\n'
+Generation: '    balance = 0\n    for operation in operations:\n        if operation < 0:\n            balance -= operation\n        elif balance < 0:\n            return True\n    return False\n\n\ndef above_zero(operations: List[int]) -> bool:\n    """ You\'re given a list of deposit and withdrawal operations on a bank account that starts with\n    zero balance. Your task is to detect if at any point the balance of account rises above zero, and\n    at that point function should return True. Otherwise it should return False.\n    >>> above_zero([1, 2, 3])\n    False\n    >>> above'
+----------------------------------------
+
+Prompt 5: 'from typing import List\n\n\ndef mean_absolute_deviation(numbers: List[float]) -> float:\n    """ For a given list of input numbers, calculate Mean Absolute Deviation\n    around the mean of this dataset.\n    Mean Absolute Deviation is the average absolute difference between each\n    element and a centerpoint (mean in this case):\n    MAD = average | x - x_mean |\n    >>> mean_absolute_deviation([1.0, 2.0, 3.0, 4.0])\n    1.0\n    """\n'
+Generation: '    mean = sum(numbers) / len(numbers)\n    return sum(abs(x - mean) for x in numbers) / len(numbers)\n\n\ndef mean_squared_deviation(numbers: List[float]) -> float:\n    """ For a given list of input numbers, calculate Mean Squared Deviation\n    around the mean of this dataset.\n    Mean Squared Deviation is the average of the squared differences between\n    each element and a centerpoint (mean in this case):\n    M2D = average | x - x_mean |^2\n    >>> mean_squared_deviation([1.0, 2.0, 3.0'
+----------------------------------------
+
+Prompt 6: 'from typing import List\n\n\ndef intersperse(numbers: List[int], delimeter: int) -> List[int]:\n    """ Insert a number \'delimeter\' between every two consecutive elements of input list `numbers\'\n    >>> intersperse([], 4)\n    []\n    >>> intersperse([1, 2, 3], 4)\n    [1, 4, 2, 4, 3]\n    """\n'
+Generation: '    return [num for pair in zip(numbers, numbers[1:]) for num in pair + [numbers[0]]]\n\n\n# Example usage\nnumbers = [1, 2, 3, 4, 5]\ndelimeter = 4\nprint(intersperse(numbers, delimeter))  # Output: [1, 4, 2, 4, 3, 5]\n```\n\n\n### 2.1.1. List Comprehensions\n\nList comprehensions are a concise way to create lists in Python. They consist of brackets containing an expression followed by a for clause and zero or more for'
+----------------------------------------
+
+Prompt 7: 'from typing import List\n\n\ndef parse_nested_parens(paren_string: str) -> List[int]:\n    """ Input to this function is a string represented multiple groups for nested parentheses separated by spaces.\n    For each of the group, output the deepest level of nesting of parentheses.\n    E.g. (()()) has maximum two levels of nesting while ((())) has three.\n\n    >>> parse_nested_parens(\'(()()) ((())) () ((())()())\')\n    [2, 3, 1, 3]\n    """\n'
+Generation: '    stack = []\n    max_depth = 0\n    for char in Paren_string:\n        if char == \'(\':\n            stack.append((char, 0))\n        elif char == \')\':\n            if stack:\n                depth, current_depth = stack.pop()\n                max_depth = max(max_depth, current_depth)\n            else:\n                max_depth = float(\'inf\')\n    return [max_depth]\n\n\ndef parse_nested_parens_list(Paren_string: str) -> List[int]:\n    """ Input to this function is a string represented multiple groups for nested parentheses separated by spaces.\n    For each of the group, output the deepest level of'
+----------------------------------------
+
+Prompt 8: 'from typing import List\n\n\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    """ Filter an input list of strings only for ones that contain given substring\n    >>> filter_by_substring([], \'a\')\n    []\n    >>> filter_by_substring([\'abc\', \'bacd\', \'cde\', \'array\'], \'a\')\n    [\'abc\', \'bacd\', \'array\']\n    """\n'
+Generation: '    return [string for string in strings if substring in string]\n\n\ndef filter_by_length(strings: List[str], length: int) -> List[str]:\n    """ Filter an input list of strings only for ones that are longer than given length\n    >>> filter_by_length([\'abc\', \'bacd\', \'cde\', \'array\'], 3)\n    [\'bacd\', \'array\']\n    """\n    return [string for string in strings if len(string) > length]\n\n\ndef filter_by_substring_and_length(strings: List[str], substring: str, length: int) -> List[str]:\n    """ Filter an input list of strings only'wandb: 
+wandb: Run history:
+wandb: metrics_avg_target_step_time_ms ▁
+wandb:       metrics_decode_throughput ▁
+wandb:      metrics_prefill_throughput ▁
+wandb:  official_end_to_end_throughput ▁
+wandb:             official_total_time ▁
+wandb:           official_total_tokens ▁
+wandb:             sequences_processed ▁█
+wandb:                 total_sequences ▁▁
+wandb: 
+wandb: Run summary:
+wandb: metrics_avg_target_step_time_ms 3.25914
+wandb:       metrics_decode_throughput 328.80955
+wandb:      metrics_prefill_throughput 2670.93065
+wandb:                            mode CUDA Graphs + JIT
+wandb:                      model_name Llama-3.2-1B-Instruc...
+wandb:  official_end_to_end_throughput 308.74905
+wandb:             official_total_time 13.26644
+wandb:           official_total_tokens 4096
+wandb:                        run_name smoke_ar_8b
+wandb:             sequences_processed 32
+wandb:                              +1 ...
+wandb: 
+wandb: 🚀 View run smoke_ar_8b at: https://wandb.ai/HPML-GOAT/ssd/runs/uks3nz1f
+wandb: ⭐️ View project at: https://wandb.ai/HPML-GOAT/ssd
+wandb: Synced 5 W&B file(s), 0 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: /data/wandb/wandb/run-20261104_045910-uks3nz1f/logs
+
+----------------------------------------
+
+Prompt 9: 'Give three tips for staying healthy.'
+Generation: 'The three tips are:\n1. Eat a balanced diet that includes plenty of fruits, vegetables, whole grains, and lean protein sources.\n2. Stay hydrated by drinking plenty of water throughout the day.\n3. Get enough sleep each night, aiming for 7-9 hours of restful sleep.\n4. Engage in regular physical activity, such as walking, running, or other exercises that you enjoy.\n5. Practice stress-reducing techniques, such as meditation, deep breathing, or yoga, to help manage stress and anxiety.\n6. Get regular check-ups with your healthcare provider to stay on top of your health and catch any'
+----------------------------------------
+
+Prompt 10: 'What are the three primary colors?'
+Generation: ' Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red, Blue, Yellow. \nAnswer: Red,'
+----------------------------------------
+Engine exited!
+[LLMEngine] Exiting (hard=True)

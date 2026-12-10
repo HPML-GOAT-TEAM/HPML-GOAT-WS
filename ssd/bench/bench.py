@@ -68,6 +68,8 @@ def parse_arguments():
     parser.add_argument("--random", action="store_true", help="Use random tokens instead of dataset prompts")
     parser.add_argument("--prompt_offset", type=int, default=0, help="Skip first N prompts per dataset (for variance testing)")
     parser.add_argument("--all", action="store_true", help="Use numseqs from each dataset (union dataset with numseqs*4 total)")
+    parser.add_argument("--dump_outputs", type=str, default=None,
+                        help="Write one {dataset, prompt_ids, output_ids} JSON line per prompt (for suffix_replay.py)")
     parser.add_argument("--chat_template", action="store_true", help="Wrap dataset prompts in chat template before tokenizing")
     parser.add_argument("--agent", type=str, choices=AGENT_CONFIGS, default=None,
                         help="Use agent-workload prompts (message lists, rendered with the target's chat template)")
@@ -379,6 +381,13 @@ def main():
             print(f"{'='*60}")
 
             outputs, total_time, metrics = run_benchmark(args, llm, prompts, cur_sampling_params)
+
+            if args.dump_outputs:
+                assert len(outputs) == len(prompts)
+                with open(args.dump_outputs, "w") as f:
+                    for prompt, output in zip(prompts, outputs):
+                        f.write(json.dumps({"dataset": args.agent or "all", "prompt_ids": prompt,
+                                            "output_ids": output["token_ids"][:args.output_len]}) + "\n")
 
             total_tokens = sum(sp.max_new_tokens for sp in cur_sampling_params)
             throughput = total_tokens / total_time

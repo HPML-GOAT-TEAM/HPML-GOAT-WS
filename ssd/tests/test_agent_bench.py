@@ -114,8 +114,8 @@ def test_main_collects_resumes_and_reports(driver, tmp_path, monkeypatch, capsys
         driver.main(argv)
     rows = (tmp_path / "results.csv").read_text().splitlines()
     assert rows[0].startswith("workload,mode,numseqs,output_len,decode_tok_s")
-    assert rows[1:] == ["openhands,base,40,512,100,3.50,0.36,0.80,", "openhands,fanout,40,512,120,3.50,0.36,0.80,",
-                        "hermes_fc,base,40,512,100,3.50,0.36,0.80,"]
+    assert rows[1:] == ["openhands,base,40,512,100,3.50,0.36,0.80" + "," * 9, "openhands,fanout,40,512,120,3.50,0.36,0.80" + "," * 9,
+                        "hermes_fc,base,40,512,100,3.50,0.36,0.80" + "," * 9]
     speed = (tmp_path / "speedup.txt").read_text()
     assert "1.200" in speed and "failed runs: hermes_fc/fanout" in capsys.readouterr().out
     calls.clear()

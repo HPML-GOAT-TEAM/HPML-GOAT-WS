@@ -11,7 +11,8 @@ Usage:
     python run_agent_bench.py --qwen --agent openhands swe_agent --modes base fanout
     python run_agent_bench.py --qwen --wandb --group agent-qwen32b
 
-Modes: base (pure SSD), fanout (--suffix), sdraft (--suffix_draft miss), both.
+Modes: base (pure SSD), fanout (--suffix), sdraft (--suffix_draft miss), both, and the
+fanout_unused / sdraft_unused controls.
 Prompts: the jaxon3062/ssd-agent-workloads dataset (or --agent_data / $SSD_AGENT_DATA).
 """
 import argparse
@@ -27,13 +28,24 @@ sys.path.insert(0, BENCH_DIR)
 from bench_helpers import AGENT_CONFIGS
 
 MODES = {"base": [], "fanout": ["--suffix"], "sdraft": ["--suffix_draft", "miss"],
-         "both": ["--suffix", "--suffix_draft", "miss"]}
+         "both": ["--suffix", "--suffix_draft", "miss"],
+         # Controls: do every lookup but never use the result, to isolate the lookup cost
+         "fanout_unused": ["--suffix", "--suffix_min_match", "999"],
+         "sdraft_unused": ["--suffix_draft", "always", "--suffix_draft_min_score", "999"]}
 METRICS = {  # csv column -> engine log line (llm_engine.log_metrics)
     "decode_tok_s": r"Final Decode Throughput: ([\d.]+)",
     "tokens_per_step": r"Avg Tokens per step \(incl recovery\): ([\d.]+)",
     "accept_frac": r"Avg Fraction of Speculated Tokens Accepted: ([\d.]+)",
     "cache_hits": r"Avg Cache Hits: ([\d.]+)",
     "suffix_draft_rows": r"Avg Suffix Draft Rows: ([\d.]+)",
+    "tok_hit": r"Tokens per step on Cache Hit: ([\d.]+)",
+    "tok_miss": r"Tokens per step on Cache Miss: ([\d.]+)",
+    "tok_suffix": r"Tokens per step on Suffix Draft: ([\d.]+)",
+    "wait_hit_ms": r"wait for speculation on Cache Hit \(ms\): ([\d.]+)",
+    "wait_miss_ms": r"wait for speculation on Cache Miss \(ms\): ([\d.]+)",
+    "wait_suffix_ms": r"wait for speculation on Suffix Draft \(ms\): ([\d.]+)",
+    "verify_ms": r"Avg target verify time \(ms\): ([\d.]+)",
+    "draft_step_ms": r"Avg draft step time \(ms\): ([\d.]+)",
 }
 FIELDS = ["workload", "mode", "numseqs", "output_len", *METRICS]
 SMOKE_WORKLOAD = "agentinstruct_os_db"  # shortest prompts (< 1K tokens)
@@ -55,6 +67,8 @@ def parse_args(argv=None):
     p.add_argument("--agent", nargs="+", choices=AGENT_CONFIGS, default=AGENT_CONFIGS, help="Workloads to run")
     p.add_argument("--agent_data", type=str, default=None, help="HF dataset repo id or local dir (bench.py default)")
     p.add_argument("--modes", nargs="+", choices=list(MODES), default=["base", "fanout", "sdraft"])
+    p.add_argument("--dump", action="store_true",
+                   help="Also save each run's prompt and output token ids to <out>/<workload>_<mode>.jsonl")
     p.add_argument("--smoke", action="store_true",
                    help=f"Smoke test: 10 prompts of one workload ({SMOKE_WORKLOAD} unless --agent is given)")
     p.add_argument("--out", type=str, default=None, help="Results dir (default: agent_results/<model>_o<output_len>)")
@@ -85,6 +99,8 @@ def build_cmd(a, workload, mode):
            "--name", f"agent_{a.tag}_{workload}_{mode}"]
     if a.agent_data:
         cmd += ["--agent_data", a.agent_data]
+    if a.dump:
+        cmd += ["--dump_outputs", os.path.abspath(os.path.join(a.out, f"{workload}_{mode}.jsonl"))]
     if a.wandb:
         cmd += ["--wandb"] + (["--group", a.group] if a.group else [])
     return cmd

@@ -227,8 +227,10 @@ def load_all_dataset_token_ids(
     num_prompts_per_dataset: int,
     input_len: int,
     use_chat_template: bool = False,
+    offset: int = 0,
 ) -> List[List[int]]:
-    """Load tokenized prompts from a union of datasets, falling back to random when needed."""
+    """Load tokenized prompts from a union of datasets, falling back to random when needed.
+    offset: skip the first N prompts of each dataset (held-out evaluation)."""
     datasets = ["humaneval", "alpaca", "gsm", "ultrafeedback"]
     all_prompts: List[List[int]] = []
 
@@ -236,10 +238,10 @@ def load_all_dataset_token_ids(
         print(
             f"Loading {num_prompts_per_dataset} prompts from {dataset_name}...")
         dataset_prompts = load_dataset_token_ids(
-            dataset_name, model_path, num_prompts_per_dataset, input_len,
+            dataset_name, model_path, offset + num_prompts_per_dataset, input_len,
             use_chat_template=use_chat_template)
         if dataset_prompts is not None:
-            all_prompts.extend(dataset_prompts)
+            all_prompts.extend(dataset_prompts[offset:])
         else:
             print(
                 f"Failed to load {dataset_name}, adding random tokens instead")
@@ -301,7 +303,7 @@ def generate_benchmark_inputs(
     if getattr(args, "all", False):
         token_ids = load_all_dataset_token_ids(
             model_path, args.numseqs, args.input_len,
-            use_chat_template=use_chat_template)
+            use_chat_template=use_chat_template, offset=getattr(args, "prompt_offset", 0))
         if not token_ids:
             print("Warning: All dataset loading failed, falling back to random tokens")
             token_ids = [[randint(0, 10000) for _ in range(

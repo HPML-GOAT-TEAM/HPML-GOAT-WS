@@ -1,0 +1,169 @@
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+Loading 2 prompts from humaneval...
+Loading 2 prompts from alpaca...
+Loading 2 prompts from gsm...
+Loading 2 prompts from ultrafeedback...
+Total prompts loaded: 8
+Draft runner created on rank 2 (async)!
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner about to wrapper.init()] graph_bs_list=[1]
+wrapper backend is auto
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+Starting Qwen3ForCausalLM init, draft=True, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=True, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca
+
+Loading model files:   0%|          | 0/1 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]
+Loading model files: 100%|██████████| 1/1 [00:00<00:00,  3.61it/s]
+Loading model files: 100%|██████████| 1/1 [00:00<00:00,  3.61it/s]
+
+Loading model files:   6%|▌         | 1/17 [00:00<00:08,  1.98it/s]
+Loading model files:   6%|▌         | 1/17 [00:00<00:08,  1.78it/s]
+Loading model files:  12%|█▏        | 2/17 [00:00<00:07,  2.12it/s]
+Loading model files:  12%|█▏        | 2/17 [00:01<00:07,  1.92it/s]
+Loading model files:  18%|█▊        | 3/17 [00:01<00:06,  2.16it/s]
+Loading model files:  18%|█▊        | 3/17 [00:01<00:07,  1.95it/s]
+Loading model files:  24%|██▎       | 4/17 [00:01<00:06,  2.15it/s]
+Loading model files:  24%|██▎       | 4/17 [00:02<00:06,  1.98it/s]
+Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.19it/s]
+Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.04it/s]
+Loading model files:  35%|███▌      | 6/17 [00:02<00:05,  2.19it/s]
+Loading model files:  35%|███▌      | 6/17 [00:02<00:05,  2.11it/s]
+Loading model files:  41%|████      | 7/17 [00:03<00:04,  2.19it/s]
+Loading model files:  41%|████      | 7/17 [00:03<00:04,  2.15it/s]
+Loading model files:  47%|████▋     | 8/17 [00:03<00:04,  2.19it/s]
+Loading model files:  47%|████▋     | 8/17 [00:03<00:04,  2.17it/s]
+Loading model files:  53%|█████▎    | 9/17 [00:04<00:03,  2.21it/s]
+Loading model files:  53%|█████▎    | 9/17 [00:04<00:03,  2.16it/s]
+Loading model files:  59%|█████▉    | 10/17 [00:04<00:03,  2.20it/s]
+Loading model files:  59%|█████▉    | 10/17 [00:04<00:03,  2.17it/s]
+Loading model files:  65%|██████▍   | 11/17 [00:05<00:02,  2.19it/s]
+Loading model files:  65%|██████▍   | 11/17 [00:05<00:02,  2.20it/s]
+Loading model files:  71%|███████   | 12/17 [00:05<00:02,  2.18it/s]
+Loading model files:  71%|███████   | 12/17 [00:05<00:02,  2.19it/s]
+Loading model files:  76%|███████▋  | 13/17 [00:05<00:01,  2.28it/s]
+Loading model files:  76%|███████▋  | 13/17 [00:06<00:01,  2.31it/s]
+Loading model files:  82%|████████▏ | 14/17 [00:06<00:01,  2.25it/s]
+Loading model files:  82%|████████▏ | 14/17 [00:06<00:01,  2.32it/s]
+Loading model files:  88%|████████▊ | 15/17 [00:06<00:00,  2.23it/s]
+Loading model files:  88%|████████▊ | 15/17 [00:06<00:00,  2.30it/s]
+Loading model files:  94%|█████████▍| 16/17 [00:07<00:00,  2.49it/s]
+Loading model files:  94%|█████████▍| 16/17 [00:07<00:00,  2.54it/s]
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.38it/s]
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.24it/s]
+
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.41it/s]
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.21it/s]
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 28, 2246, 256, 8, 128])
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 1073, 256, 4, 128])
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 1072, 256, 4, 128])
+About to capture FI cudagraphs for bs=[1]
+F=4, fan_out_list=[4, 4, 4, 4, 4, 4, 4, 4], fan_out_list_miss=[4, 4, 4, 4, 4, 4, 4, 4], MQ_LEN=32
+DraftRunner set up, starting draft_loop
+F=4, fan_out_list=[4, 4, 4, 4, 4, 4, 4, 4], fan_out_list_miss=[4, 4, 4, 4, 4, 4, 4, 4], MQ_LEN=32
+F=4, fan_out_list=[4, 4, 4, 4, 4, 4, 4, 4], fan_out_list_miss=[4, 4, 4, 4, 4, 4, 4, 4], MQ_LEN=32
+[LLMEngine] finished llm_engine init
+
+============================================================
+SWEEP [1/1] temp=0.0 b=1
+============================================================
+
+Generating:   0%|          | 0/8 [00:00<?, ?it/s]
+Generating:  12%|█▎        | 1/8 [00:02<00:14,  2.06s/it]
+Generating:  25%|██▌       | 2/8 [00:02<00:06,  1.15s/it]
+Generating:  38%|███▊      | 3/8 [00:03<00:04,  1.07it/s]
+Generating:  50%|█████     | 4/8 [00:04<00:03,  1.06it/s]
+Generating:  62%|██████▎   | 5/8 [00:04<00:02,  1.27it/s]
+Generating:  75%|███████▌  | 6/8 [00:05<00:01,  1.42it/s]
+Generating:  88%|████████▊ | 7/8 [00:06<00:00,  1.24it/s]
+Generating: 100%|██████████| 8/8 [00:07<00:00,  1.16it/s]
+Generating: 100%|██████████| 8/8 [00:07<00:00,  1.10it/s]
+Final Prefill Throughput: 625tok/s
+Final Decode Throughput: 88.27tok/s
+[metrics] Avg Tokens per step (incl recovery): 3.19
+[metrics] Avg Fraction of Speculated Tokens Accepted: 0.31
+[metrics] Avg target time per full step (ms): 43.67
+[metrics] Avg target verify time (ms): 27.95
+[metrics] Avg Cache Hits: 0.70
+[metrics] Avg wait for speculation on Cache Miss (ms): 22.19
+[metrics] Avg wait for speculation on Cache Hit (ms): 2.06
+[metrics] Avg Tokens per step on Cache Hit: 3.22
+[metrics] Empirical frequencies of accepted_suffix_lens_on_hit - 1:
+  0: 0.345
+  1: 0.138
+  2: 0.147
+  3: 0.129
+  4: 0.052
+  5: 0.069
+  6: 0.000
+  7: 0.121
+[metrics] Avg Tokens per step on Cache Miss: 3.14
+Model: Qwen3-32B, Mode: CUDA Graphs + Speculative(k=7) + Async + JIT, Total: 512tok, Time: 7.25s, Total Throughput: 70.57tok/s
+
+================================================================================
+GENERATIONS:
+================================================================================
+
+Prompt 1: 'import math\n\n\ndef poly(xs: list, x: float):\n    """\n    Evaluates polynomial with coefficients xs at point x.\n    return xs[0] + xs[1] * x + xs[1] * x^2 + .... xs[n] * x^n\n    """\n    return sum([coeff * math.pow(x, i) for i, coeff in enumerate(xs)])\n\n\ndef find_zero(xs: list):\n    """ xs are coefficients of a polynomial.\n    find_zero find x such that poly(x) = 0.\n    find_zero returns only only zero point, even if there are many.\n    Moreover, find_zero only takes list xs having even number of coefficients\n    and largest non zero coefficient as it guarantees\n    a solution.\n    >>> round(find_zero([1, 2]), 2) # f(x) = 1 + 2x\n    -0.5\n    >>> round(find_zero([-6, 11, -6, 1]), 2) # (x - 1) * (x - 2) * (x - 3) = -6 + 11x - 6x^2 + x^3\n    1.0\n    """\n'
+Generation: '    pass\n\n    #  YOUR CODE HERE\n    #  Use Newton-Raphson method to find the root\n    #  Start with an initial guess of 0\n    #  Iterate until the value is close enough to 0\n    #  Return the root\n    #  You can use the'
+----------------------------------------
+
+Prompt 2: '\n\ndef sort_third(l: list):\n    """This function takes a list l and returns a list l\' such that\n    l\' is identical to l in the indicies that are not divisible by three, while its values at the indicies that are divisible by three are equal\n    to the values of the corresponding indicies of l, but sorted.\n    >>> sort_third([1, 2, 3])\n    [1, 2, 3]\n    >>> sort_third([5, 6, 3, 4, 8, 9, 2])\n    [2, 6, 3, 4, 8, 9, 5]\n    """\n'
+Generation: '    # Get the elements at indices divisible by three\n    third_elements = [l[i] for i in range(len(l)) if i % 3 == 0]\n    # Sort these elements\n    third_elements.sort()\n    # Create a new list where elements at indices divisible by three are replaced with sorted elements'
+----------------------------------------
+
+Prompt 3: 'Generate a list of adjectives that describe a person as brave.'
+Generation: ' 1. Courageous\n2. Fearless\n3. Valiant\n4. Heroic\n5. Bold\n6. Intrepid\n7. Daring\n8. Audacious\n9. Resolute\n10. Unafraid\n11. Steadfast\n12. Gallant'
+----------------------------------------
+
+Prompt 4: 'Outline the consequences of deforestation.'
+Generation: " Deforestation, the large-scale removal of forest cover, has far-reaching and multifaceted consequences that impact ecosystems, climate, human societies, and the global environment. Here's an outline of the key consequences:\n\n---\n\n### **1. Environmental Consequences**\n- **Loss of Biodiversity**:\n  - Destruction of"
+----------------------------------------
+
+Prompt 5: 'A car is driving through a tunnel with many turns. After a while, the car must travel through a ring that requires a total of 4 right-hand turns. After the 1st turn, it travels 5 meters. After the 2nd turn, it travels 8 meters. After the 3rd turn, it travels a little further and at the 4th turn, it immediately exits the tunnel. If the car has driven a total of 23 meters around the ring, how far did it have to travel after the 3rd turn?'
+Generation: ' To solve this problem, we need to determine the distance the car traveled after the 3rd turn. We know the total distance around the ring is 23 meters, and the distances after the 1st and 2nd turns are 5 meters and 8 meters, respectively. After the 4th'
+----------------------------------------
+
+Prompt 6: 'To make pizza, together with other ingredients, Kimber needs 10 cups of water, 16 cups of flour, and 1/2 times as many teaspoons of salt as the number of cups of flour. Calculate the combined total number of cups of water, flour, and teaspoons of salt that she needs to make the pizza.'
+Generation: ' To solve this problem, we need to calculate the total amount of ingredients Kimber needs for making pizza. The ingredients include:\n\n1. **Water**: 10 cups  \n2. **Flour**: 16 cups  \n3. **Salt**: 1/2 times the number of cups of flour, which is'
+----------------------------------------
+
+Prompt 7: "To fully address the complex issue of bias detection and explanation in a given sentence, we need a multi-faceted approach that goes beyond just basic sentiment analysis. One way to accomplish this is by utilizing an advanced NLP algorithm that employs a variety of techniques, such as dependency parsing and word embeddings, to uncover even the most subtle biases in the text. For instance, we can take a deep dive into the intricate semantic relationships between different words in the sentence to determine if there are any underlying gender or racial stereotypes present. However, in order to provide a truly comprehensive analysis, we must also delve into the broader cultural context surrounding the sentence and explore any potential societal or historical influences that may have shaped the author's biases. This approach allows us not only to identify the biases but also to provide a thorough and nuanced explanation of their origins and implications, making it a vital tool for promoting equity and inclusivity in our language."
+Generation: ' To demonstrate the effectiveness of this approach, let\'s take a closer look at the sentence "She was very emotional, which made her unsuitable for leadership." At first glance, this may seem like a simple statement, but upon closer inspection, it reveals a deeper bias against women in leadership roles. By analyzing the sentence using'
+----------------------------------------
+
+Prompt 8: 'What is the difference between interactive and non-interactive user interfaces?'
+Generation: ' Can you provide examples of each and explain the advantages and disadvantages of each type? Additionally, can you provide a comparison table in [HTML] format to summarize the key differences? Finally, can you provide a code snippet in [Python] that demonstrates how to create a simple interactive user interface using a GUI library?\n\nInteractive user'
+----------------------------------------
+Engine exited!
+[LLMEngine] Exiting (hard=True)
+[metrics] Avg draft step time (ms): 32.93

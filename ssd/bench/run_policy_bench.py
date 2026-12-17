@@ -52,12 +52,15 @@ POLICIES = {
     "uniform_f1": (3, _async(1)),
     "uniform_f2": (3, _async(2)),
     "uniform_f4": (3, _async(4)),
+    "uniform_f5": (3, _async(5)),
+    "uniform_f6": (3, _async(6)),
     "accept_only_f1": (3, _async(1, [0] * K + [8])),
     "static_dp_f2": (3, _async(2, [4, 3, 2, 2, 1, 1, 1, 2])),     # lowres fanout.json, budget 16
 }
 SETS = {
     "core": ["ar", "sd_k5", "sd_k7", "accept_only", "one_branch", "uniform", "geometric", "static_dp", "suffix"],
     "sweep": ["uniform_f1", "uniform_f2", "uniform_f4", "accept_only_f1", "static_dp_f2"],
+    "budget_hi": ["uniform_f4", "uniform_f5", "uniform_f6"],  # does the hit-rate curve saturate?
 }
 FIELDS = ["policy", "rep", "gpus", "numseqs", "prompt_offset", "output_len", *METRICS]
 

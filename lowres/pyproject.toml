@@ -1,0 +1,17 @@
+[project]
+name = "lowres"
+version = "0.1.0"
+description = "Trace-driven SSD study (plan Parts A and B): GPU steps run on Colab, analysis runs anywhere"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "torch>=2.4", "transformers>=4.45"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

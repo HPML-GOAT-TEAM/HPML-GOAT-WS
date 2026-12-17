@@ -1,0 +1,4 @@
+# Installed on the Colab VM by `./colab.sh up` (Colab already ships torch/transformers;
+# vllm pulls the torch build it needs). Pin vllm after the first run that works.
+vllm
+datasets

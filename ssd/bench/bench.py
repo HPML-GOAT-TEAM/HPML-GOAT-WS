@@ -9,7 +9,7 @@ from ssd import LLM, SamplingParams
 from ssd.engine.llm_engine import METRICS
 from transformers import AutoTokenizer
 import wandb
-from bench_helpers import get_model_paths, generate_benchmark_inputs
+from bench_helpers import generate_benchmark_inputs, get_model_paths, selected_dataset_name
 
 
 def parse_arguments():
@@ -52,15 +52,16 @@ def parse_arguments():
     parser.add_argument("--dtemp", type=float, default=None, help="Draft async temperature (overrides --temp)")
     parser.add_argument("--x", type=float, default=None, help="Sampler x for generation (Saguaro sampling coefficient)")
 
-    # Example mode
-    parser.add_argument("--example", action="store_true", help="Use real prompts like in example.py and print generations (supports up to batch size 8)")
-    parser.add_argument("--humaneval", action="store_true", help="Use HumanEval prompts")
-    parser.add_argument("--alpaca", action="store_true", help="Use Alpaca prompts")
-    parser.add_argument("--c4", action="store_true", help="Use C4 prompts")
-    parser.add_argument("--ultrafeedback", action="store_true", help="Use UltraFeedback prompts")
-    parser.add_argument("--random", action="store_true", help="Use random tokens instead of dataset prompts")
+    # Input source. No flag retains the historical GSM8K default.
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--example", action="store_true", help="Use real prompts like in example.py and print generations (supports up to batch size 8)")
+    source.add_argument("--humaneval", action="store_true", help="Use HumanEval prompts")
+    source.add_argument("--alpaca", action="store_true", help="Use Alpaca prompts")
+    source.add_argument("--c4", action="store_true", help="Use C4 prompts")
+    source.add_argument("--ultrafeedback", action="store_true", help="Use UltraFeedback prompts")
+    source.add_argument("--random", action="store_true", help="Use random tokens instead of dataset prompts")
+    source.add_argument("--all", action="store_true", help="Use numseqs from each dataset (union dataset with numseqs*4 total)")
     parser.add_argument("--prompt_offset", type=int, default=0, help="Skip first N prompts per dataset (for variance testing)")
-    parser.add_argument("--all", action="store_true", help="Use numseqs from each dataset (union dataset with numseqs*4 total)")
     parser.add_argument("--chat_template", action="store_true", help="Wrap dataset prompts in chat template before tokenizing")
     parser.add_argument("--strict_dataset", action="store_true", help="Fail instead of using random fallback when dataset loading is invalid")
     parser.add_argument("--dump_outputs", type=str, default=None, help="Write prompt/output token IDs as JSONL")
@@ -253,37 +254,7 @@ def run_benchmark(args, llm, prompts, sampling_params, request_metadata=None):
 
 
 def dataset_label(args):
-    if args.all:
-        return "all"
-    for flag, name in (
-        (args.humaneval, "humaneval"), (args.alpaca, "alpaca"),
-        (args.c4, "c4"), (args.ultrafeedback, "ultrafeedback"),
-        (args.random, "random"), (args.example, "example"),
-    ):
-        if flag:
-            return name
-    return "gsm"
-
-
-def build_request_metadata(args, num_prompts):
-    if args.all:
-        names = ["humaneval", "alpaca", "gsm", "ultrafeedback"]
-        return [
-            {
-                "dataset": names[min(i // args.numseqs, len(names) - 1)],
-                "dataset_row": args.prompt_offset + (i % args.numseqs),
-                "split": "unspecified",
-            }
-            for i in range(num_prompts)
-        ]
-    return [
-        {
-            "dataset": dataset_label(args),
-            "dataset_row": args.prompt_offset + i,
-            "split": "unspecified",
-        }
-        for i in range(num_prompts)
-    ]
+    return selected_dataset_name(args)
 
 
 def output_path_for_sweep(path, sweep_index, sweep_count):
@@ -293,19 +264,26 @@ def output_path_for_sweep(path, sweep_index, sweep_count):
     return f"{root}_sweep{sweep_index}{ext or '.jsonl'}"
 
 
-def dump_outputs(path, prompts, outputs, tokenizer, policy, dataset, provenance="gpu-measured"):
+def dump_outputs(
+    path, prompts, outputs, tokenizer, policy, dataset,
+    provenance="gpu-measured", prompt_metadata=None,
+):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w") as output_file:
         for prompt_index, (prompt, output) in enumerate(zip(prompts, outputs)):
             prompt_ids = (list(prompt) if isinstance(prompt, list)
                           else tokenizer.encode(prompt))
+            source = (prompt_metadata[prompt_index]
+                      if prompt_metadata is not None else {})
             output_file.write(json.dumps({
                 "prompt_index": prompt_index,
                 "prompt_ids": prompt_ids,
                 "output_ids": output["token_ids"],
                 "text": output["text"],
                 "policy": policy,
-                "dataset": dataset,
+                "dataset": source.get("dataset", dataset),
+                "dataset_row": source.get("dataset_row"),
+                "split": source.get("split", "unspecified"),
                 "result_provenance": provenance,
             }) + "\n")
 
@@ -378,7 +356,8 @@ def main():
 
     model_name, model_path, draft_path = get_model_paths(args)
 
-    string_prompts, prompt_token_ids, original_prompts = generate_benchmark_inputs(args, model_path)
+    string_prompts, prompt_token_ids, original_prompts, prompt_metadata = (
+        generate_benchmark_inputs(args, model_path, return_metadata=True))
     prompts = string_prompts if string_prompts is not None else prompt_token_ids
 
     if prompts:
@@ -391,7 +370,7 @@ def main():
         ignore_eos=True,
         max_new_tokens=args.output_len,
     ) for _ in range(num_reqs)]
-    request_metadata = build_request_metadata(args, num_reqs) if args.trace_dir else None
+    request_metadata = prompt_metadata if args.trace_dir is not None else None
 
     if prompts:
         for i, prompt in enumerate(prompts):
@@ -469,7 +448,7 @@ def main():
                     args.dump_outputs, si, len(sweep_configs))
                 dump_outputs(
                     output_path, prompts, outputs, llm.tokenizer, cur_run_name,
-                    dataset_label(args))
+                    dataset_label(args), prompt_metadata=prompt_metadata)
                 print(f"Wrote output JSONL: {output_path}", flush=True)
 
             if args.dump_summary:

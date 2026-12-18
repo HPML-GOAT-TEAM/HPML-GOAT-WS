@@ -54,11 +54,13 @@ Accepted output fields are:
   "text": "optional decoded text",
   "policy": "reference",
   "dataset": "gsm",
+  "dataset_row": 4,
+  "split": "unspecified",
   "result_provenance": "gpu-measured"
 }
 ```
 
-`token_ids` and `output.token_ids` are accepted aliases for `output_ids`. A full JSON array of records is also accepted, although JSONL is preferred for benchmark output.
+`token_ids` and `output.token_ids` are accepted aliases for `output_ids`. A full JSON array of records is also accepted, although JSONL is preferred for benchmark output. The prompt selector and comparison panels show `dataset`, `dataset_row`, and non-default `split` values; `--all` benchmark outputs retain the actual HumanEval, Alpaca, GSM8K, or UltraFeedback source for each prompt rather than collapsing every row to `all`.
 
 ### Structured summaries
 

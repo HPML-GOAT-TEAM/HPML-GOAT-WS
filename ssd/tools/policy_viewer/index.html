@@ -89,6 +89,10 @@ for(const select of document.querySelectorAll('.provenance-select')){
 function tokenIds(values){return Array.isArray(values)&&values.every(value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0)?values:null}
 function outputIds(row){return tokenIds(row.output_ids??row.token_ids??row.output?.token_ids)}
 function identity(row){const promptIds=tokenIds(row.prompt_ids);if(promptIds)return 'tokens:'+JSON.stringify(promptIds);if(typeof row.prompt_id==='string')return 'id:string:'+JSON.stringify(row.prompt_id);if(typeof row.prompt_id==='number'&&Number.isSafeInteger(row.prompt_id)&&row.prompt_id>=0)return 'id:number:'+row.prompt_id;return null}
+function sourceMetadata(row){const hasRow=Object.prototype.hasOwnProperty.call(row,'dataset_row'),hasSplit=Object.prototype.hasOwnProperty.call(row,'split');return {dataset:row.dataset??row.run_metadata?.dataset??'dataset unspecified',dataset_row:hasRow?row.dataset_row:(row.run_metadata?.dataset_row??null),split:hasSplit?row.split:(row.run_metadata?.split??'unspecified')}}
+function sourceIdentity(row){return JSON.stringify(sourceMetadata(row))}
+function datasetLabel(value){return ({humaneval:'HumanEval',alpaca:'Alpaca',gsm:'GSM8K',ultrafeedback:'UltraFeedback',c4:'C4'})[value]??String(value)}
+function sourceLabel(row){const source=sourceMetadata(row),dataset=datasetLabel(source.dataset),position=source.dataset_row===null?dataset:`${dataset} row ${source.dataset_row}`;return source.split==='unspecified'?position:`${position} · ${source.split}`}
 function parseRecords(text,label){
   const source=text.trim();if(!source)throw Error(`${label} is empty`);let rows;
   try{const parsed=JSON.parse(source);rows=Array.isArray(parsed)?parsed:[parsed]}catch(_){rows=source.split(/\r?\n/).filter(x=>x.trim()).map((line,index)=>{try{return JSON.parse(line)}catch(error){throw Error(`Invalid ${label} at line ${index+1}: ${error.message}`)}})}
@@ -114,7 +118,7 @@ function render(){
   const outputs=state.pairs.map(pair=>[outputIds(pair.left),outputIds(pair.right)]);const prefixes=outputs.map(([a,b])=>commonPrefix(a,b));const identical=outputs.filter(([a,b])=>a.length===b.length&&commonPrefix(a,b)===a.length).length;
   const mismatches=outputs.map(([a,b])=>{const prefix=commonPrefix(a,b);return prefix===Math.max(a.length,b.length)?null:prefix}).filter(value=>value!==null);
   byId('matched').textContent=state.pairs.length;byId('identical').textContent=`${identical} / ${state.pairs.length}`;byId('prefix').textContent=average(prefixes).toFixed(1);byId('mismatch').textContent=mismatches.length?average(mismatches).toFixed(1):'none';
-  const select=byId('prompt');select.replaceChildren();state.pairs.forEach((pair,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=`Prompt ${index+1} · ${outputIds(pair.left).length} vs ${outputIds(pair.right).length} tokens`;select.append(option)});
+  const select=byId('prompt');select.replaceChildren();state.pairs.forEach((pair,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=`${sourceLabel(pair.left)} · Prompt ${index+1} · ${outputIds(pair.left).length} vs ${outputIds(pair.right).length} tokens`;select.append(option)});
   setBadge('badgeLeft',fileProvenance(state.left,'Left'));setBadge('badgeRight',fileProvenance(state.right,'Right'));byId('results').hidden=false;selectPair(0)
 }
 function findMismatch(a,b,start){for(let index=Math.max(0,start);index<Math.max(a.length,b.length);index++)if(a[index]!==b[index])return index;return -1}
@@ -131,8 +135,9 @@ function renderWindow(){
 }
 function selectPair(index){
   state.pairIndex=index;state.windowStart=0;state.mismatchCursor=-1;const pair=state.pairs[index];const left=outputIds(pair.left),right=outputIds(pair.right),prefix=commonPrefix(left,right);const mismatch=prefix<Math.max(left.length,right.length)?prefix:'none';
-  byId('promptInfo').textContent=`Common prefix ${prefix} tokens · First differing index ${mismatch} · ${pair.id.startsWith('tokens:')?'Matched by exact prompt token IDs':'Matched by prompt position/ID'}`;
-  for(const [side,row,values] of [['Left',pair.left,left],['Right',pair.right,right]]){byId('text'+side).textContent=String(row.text??row.output?.text??'(no decoded text saved)');byId('label'+side).textContent=String(row.policy??row.run_name??(side==='Left'?'reference':'comparison'));byId('meta'+side).textContent=`${values.length} tokens · ${row.dataset??row.run_metadata?.dataset??'dataset unspecified'}`;setBadge('badge'+side,rowProvenance(row,side))}
+  const leftSource=sourceLabel(pair.left),rightSource=sourceLabel(pair.right),sourceText=sourceIdentity(pair.left)===sourceIdentity(pair.right)?leftSource:`${leftSource} vs ${rightSource} · Source metadata differs`;
+  byId('promptInfo').textContent=`${sourceText} · Common prefix ${prefix} tokens · First differing index ${mismatch} · ${pair.id.startsWith('tokens:')?'Matched by exact prompt token IDs':'Matched by prompt position/ID'}`;
+  for(const [side,row,values] of [['Left',pair.left,left],['Right',pair.right,right]]){byId('text'+side).textContent=String(row.text??row.output?.text??'(no decoded text saved)');byId('label'+side).textContent=String(row.policy??row.run_name??(side==='Left'?'reference':'comparison'));byId('meta'+side).textContent=`${values.length} tokens · ${sourceLabel(row)}`;setBadge('badge'+side,rowProvenance(row,side))}
   renderWindow()
 }
 function jumpTo(position,preserveMismatch=false){state.windowStart=clampWindow(position);if(!preserveMismatch)state.mismatchCursor=state.windowStart-1;renderWindow();byId('tokensLeft').scrollIntoView({block:'nearest'})}

@@ -1,2 +1,2 @@
-{"prompt_index":0,"prompt_ids":[10,11,12],"output_ids":[20,21,22,23,24],"text":"demo only: alpha beta gamma","policy":"reference DEMO","dataset":"invented demo","result_provenance":"synthetic"}
-{"prompt_index":1,"prompt_ids":[99,21],"output_ids":[1,2,3],"text":"demo only: hello","policy":"reference DEMO","dataset":"invented demo","result_provenance":"synthetic"}
+{"prompt_index":0,"prompt_ids":[10,11,12],"output_ids":[20,21,22,23,24],"text":"demo only: alpha beta gamma","policy":"reference DEMO","dataset":"synthetic demo","dataset_row":0,"split":"invented","result_provenance":"synthetic"}
+{"prompt_index":1,"prompt_ids":[99,21],"output_ids":[1,2,3],"text":"demo only: hello","policy":"reference DEMO","dataset":"synthetic demo","dataset_row":1,"split":"invented","result_provenance":"synthetic"}

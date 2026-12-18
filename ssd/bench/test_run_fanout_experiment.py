@@ -1,10 +1,12 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from run_fanout_experiment import (
-    aggregate_policy_runs, assert_disjoint_prompts, compare_outputs, load_output_rows,
-    load_run_summary, validate_allocation, validate_runner_settings,
+    aggregate_policy_runs, assert_disjoint_prompts, build_ar_command, compare_outputs,
+    compare_output_sets, evaluate_ar_correctness, load_output_rows, load_run_summary,
+    validate_allocation, validate_gpu_topology, validate_runner_settings,
 )
 
 
@@ -21,6 +23,9 @@ def test_validate_allocation():
     validate_runner_settings(7, 24, 3)
     with pytest.raises(ValueError, match=r"f \* \(K\+1\)"):
         validate_runner_settings(7, 24, 4)
+    assert [validate_gpu_topology(total) for total in (2, 3, 5)] == [1, 2, 4]
+    with pytest.raises(ValueError, match="KV heads"):
+        validate_gpu_topology(4)
 
 
 def test_prompt_overlap_rejected(tmp_path):
@@ -38,6 +43,36 @@ def test_output_discrepancies_are_reported_not_rejected():
     assert result["identical_outputs"] == 0
     assert result["discrepancies"][0]["first_mismatch"] == 1
     assert result["interpretation"] == "diagnostic_only_investigate_discrepancies"
+
+
+def test_ar_correctness_gate_requires_exact_tokens_for_every_run():
+    reference = [{"prompt_ids": [1], "output_ids": [2, 3]}]
+    candidates = {
+        "uniform_r1": [{"prompt_ids": [1], "output_ids": [2, 3]}],
+        "empirical_dp_r1": [{"prompt_ids": [1], "output_ids": [2, 4]}],
+    }
+    failed = evaluate_ar_correctness(reference, candidates)
+    assert failed["passed"] is False
+    assert failed["comparisons"]["empirical_dp_r1"]["discrepancies"][0][
+        "first_mismatch"] == 1
+    candidates["empirical_dp_r1"][0]["output_ids"] = [2, 3]
+    assert evaluate_ar_correctness(reference, candidates)["passed"] is True
+
+    wrong_prompts = {"uniform_r1": [{"prompt_ids": [9], "output_ids": [2, 3]}]}
+    prompt_failure = evaluate_ar_correctness(reference, wrong_prompts)
+    assert prompt_failure["passed"] is False
+    assert prompt_failure["comparisons"]["uniform_r1"]["interpretation"] == \
+        "invalid_prompt_set"
+    assert "gate_error" in compare_output_sets(reference, wrong_prompts)["uniform_r1"]
+
+
+def test_ar_command_is_target_only(tmp_path):
+    args = SimpleNamespace(
+        K=7, numseqs=2, prompt_offset=4, output_len=16, dataset="all")
+    command = build_ar_command(
+        args, tmp_path / "ar.jsonl", tmp_path / "ar.json", ar_gpus=2)
+    assert "--spec" not in command and "--async" not in command
+    assert command[command.index("--gpus") + 1] == "2"
 
 
 def test_duplicate_prompts_and_bad_summary_rejected(tmp_path):

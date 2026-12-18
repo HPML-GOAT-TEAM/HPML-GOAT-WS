@@ -33,7 +33,15 @@ CACHE_REPLACEMENT = "cache_replacement"
 PREEMPTION = "preemption"
 COMPLETION = "completion"
 MISSING_OR_CORRUPT = "missing_or_corrupt"
+REPLAY_DISAGREEMENT_DETAIL = "logged allocation does not reproduce observed_hit"
 SUPPORTED_SCHEMA_VERSION = 1
+DEFAULT_GEOMETRIC = (4, 4, 3, 3, 2, 2, 2, 4)
+DEFAULT_STATIC_DP = (6, 5, 3, 3, 2, 2, 1, 2)
+COUNTERFACTUAL_TIE_LIMITATION = (
+    "Counterfactual coverage is exact for the recorded extended ranking. "
+    "Under tied logits, runtime torch.topk at a different fan-out may select a "
+    "different candidate subset, so changed allocations require GPU validation."
+)
 EXCLUSION_REASONS = frozenset({
     INITIAL_EMPTY, CACHE_REPLACEMENT, PREEMPTION, COMPLETION,
     MISSING_OR_CORRUPT,
@@ -98,6 +106,12 @@ class ReplayTrace:
     def exclusion_counts(self) -> dict[str, int]:
         counts = Counter(exclusion.reason for exclusion in self.exclusions)
         return {reason: counts.get(reason, 0) for reason in sorted(EXCLUSION_REASONS)}
+
+    @property
+    def replay_disagreement_count(self) -> int:
+        return sum(
+            exclusion.detail == REPLAY_DISAGREEMENT_DETAIL
+            for exclusion in self.exclusions)
 
 
 def _is_int(value: Any) -> bool:
@@ -454,7 +468,7 @@ def align_events(
         if reproduced_hit != observed_hit:
             exclusions.append(_exclusion(
                 lookup, MISSING_OR_CORRUPT,
-                "logged allocation does not reproduce observed_hit", int(source_epoch)))
+                REPLAY_DISAGREEMENT_DETAIL, int(source_epoch)))
             continue
         records.append(TraceRound(
             request_id=request_id, k=k, recovery_token=token, candidates=candidates,
@@ -643,18 +657,98 @@ def solve_prefix(gains: np.ndarray, M: int) -> tuple[np.ndarray, float]:
     return exact_budget_prefix_dp(gains, capacities, M)
 
 
-def main():
+def validate_replay_policy(
+    name: str, allocation: Sequence[int], K: int, R: int, M: int,
+) -> np.ndarray:
+    values = np.asarray(allocation)
+    if (values.shape != (K + 1,) or not np.issubdtype(values.dtype, np.integer) or
+            np.any(values < 0)):
+        raise ValueError(f"{name} must contain K+1 nonnegative integers")
+    values = values.astype(int, copy=False)
+    if int(values.sum()) != M:
+        raise ValueError(f"{name} must sum to M={M}")
+    if np.any(values > R):
+        raise ValueError(f"R={R} is insufficient for {name}")
+    return values
+
+
+def require_clean_calibration(
+    trace: ReplayTrace,
+    allow_disagreements: bool = False,
+    allow_unvalidated_legacy: bool = False,
+) -> None:
+    if trace.alignment != "aligned_events":
+        if not allow_unvalidated_legacy:
+            raise ValueError(
+                "formal calibration requires aligned engine events with logged-policy "
+                "reproduction evidence; use --allow-unvalidated-legacy only for exploration")
+        return
+    count = trace.replay_disagreement_count
+    if count and not allow_disagreements:
+        raise ValueError(
+            f"calibration blocked by {count} unexplained logged-policy replay "
+            "disagreement(s); use --allow-replay-disagreements only for exploratory output")
+
+
+def evaluate_policies(
+    train: Sequence[TraceRound],
+    test: Sequence[TraceRound],
+    K: int,
+    R: int,
+    M: int,
+    geometric: Sequence[int] = DEFAULT_GEOMETRIC,
+    static_dp: Sequence[int] = DEFAULT_STATIC_DP,
+) -> list[dict[str, Any]]:
+    empirical, _ = solve_prefix(gain_matrix(train, K, R), M)
+    allocations = {
+        "uniform": validate_replay_policy(
+            "uniform",
+            [M // (K + 1) + (k < M % (K + 1)) for k in range(K + 1)],
+            K, R, M),
+        "geometric": validate_replay_policy("geometric", geometric, K, R, M),
+        "static_dp": validate_replay_policy("static_dp", static_dp, K, R, M),
+        "empirical_prefix_dp": validate_replay_policy(
+            "empirical_prefix_dp", empirical, K, R, M),
+    }
+    return [
+        {
+            "policy": name,
+            "allocation": json.dumps(allocation.tolist()),
+            "calibration_hit": round(float(coverage(train, allocation).mean()), 6),
+            "heldout_hit": round(float(coverage(test, allocation).mean()), 6),
+        }
+        for name, allocation in allocations.items()
+    ]
+
+
+def parse_args(argv: Sequence[str] | None = None):
     parser = argparse.ArgumentParser()
     parser.add_argument("jsonl", type=Path, nargs="+",
                         help="one or more target/draft JSONL event streams")
     parser.add_argument("--K", type=int, default=7)
-    parser.add_argument("--R", type=int, default=8,
+    parser.add_argument("--R", type=int, default=24,
                         help="maximum candidate ranking depth available per outcome")
     parser.add_argument("--M", type=int, default=24)
+    parser.add_argument("--geometric", type=int, nargs="+",
+                        default=list(DEFAULT_GEOMETRIC))
+    parser.add_argument("--static-dp", type=int, nargs="+",
+                        default=list(DEFAULT_STATIC_DP))
+    parser.add_argument(
+        "--allow-replay-disagreements", action="store_true",
+        help="emit exploratory output despite logged-policy replay disagreements")
+    parser.add_argument(
+        "--allow-unvalidated-legacy", action="store_true",
+        help="emit exploratory output for unaligned rows without reproduction evidence")
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--out", type=Path, default=Path("trace_results.csv"))
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None):
+    args = parse_args(argv)
     trace = load_trace(args.jsonl, args.K, args.R)
+    require_clean_calibration(
+        trace, args.allow_replay_disagreements, args.allow_unvalidated_legacy)
     if not trace.records:
         raise ValueError("no aligned eligible rounds remain after exclusions")
     validate_logged_outcomes(trace.records)
@@ -664,28 +758,26 @@ def main():
     else:
         train, test = grouped_split(trace.records, seed=args.seed)
         split_unit = "request_id"
-    allocation, train_score = solve_prefix(gain_matrix(train, args.K, args.R), args.M)
-    uniform = np.asarray([
-        args.M // (args.K + 1) + (k < args.M % (args.K + 1))
-        for k in range(args.K + 1)
-    ])
-    if uniform.max() > args.R:
-        raise ValueError("R insufficient for uniform budget")
+    rows = evaluate_policies(
+        train, test, args.K, args.R, args.M,
+        geometric=args.geometric, static_dp=args.static_dp)
     common = dict(
         train_rounds=len(train), test_rounds=len(test), alignment=trace.alignment,
         split_unit=split_unit, target_informed_bounds=trace.target_informed_bounds,
         result_provenance=trace.result_provenance,
         schema_version=trace.schema_version, run_id=trace.run_id,
         exclusion_counts=json.dumps(trace.exclusion_counts, sort_keys=True),
+        replay_disagreement_count=trace.replay_disagreement_count,
+        calibration_status=(
+            "unavailable_unaligned_legacy_exploratory"
+            if trace.alignment != "aligned_events" else
+            "validated_zero_replay_disagreements"
+            if trace.replay_disagreement_count == 0
+            else "exploratory_override_with_replay_disagreements"),
+        ranking_semantics="recorded_extended_ranking",
+        counterfactual_tie_limitation=COUNTERFACTUAL_TIE_LIMITATION,
     )
-    rows = [
-        dict(policy="uniform", allocation=json.dumps(uniform.tolist()),
-             calibration_hit=round(float(coverage(train, uniform).mean()), 6),
-             heldout_hit=round(float(coverage(test, uniform).mean()), 6), **common),
-        dict(policy="empirical_prefix_dp", allocation=json.dumps(allocation.tolist()),
-             calibration_hit=round(train_score, 6),
-             heldout_hit=round(float(coverage(test, allocation).mean()), 6), **common),
-    ]
+    rows = [{**row, **common} for row in rows]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", newline="") as output:
         writer = csv.DictWriter(output, fieldnames=list(rows[0]))

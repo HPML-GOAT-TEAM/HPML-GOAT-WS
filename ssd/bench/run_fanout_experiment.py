@@ -61,7 +61,7 @@ def load_output_rows(path: Path, expected_count: int | None = None) -> list[dict
 
 def load_run_summary(
     path: Path,
-    allocation: list[int],
+    allocation: list[int] | None,
     repetition: int,
     order: int,
     expected: dict | None = None,
@@ -116,6 +116,17 @@ def validate_runner_settings(K: int, M: int, fan_out: int) -> None:
         raise ValueError(f"M must equal f * (K+1)={fan_out * (K + 1)}; got {M}")
 
 
+def validate_gpu_topology(total_gpus: int) -> int:
+    if not 2 <= total_gpus <= 8:
+        raise ValueError("async SSD requires 2 to 8 total GPUs")
+    target_tp = total_gpus - 1
+    if 8 % target_tp:
+        raise ValueError(
+            "Qwen3-32B target tensor parallelism must divide its 8 KV heads; "
+            f"unsupported total GPU count {total_gpus}")
+    return target_tp
+
+
 def assert_disjoint_prompts(calibration: Path, heldout: Path) -> None:
     calibration_hashes = {prompt_hash(row["prompt_ids"]) for row in load_output_rows(calibration)}
     heldout_hashes = {prompt_hash(row["prompt_ids"]) for row in load_output_rows(heldout)}
@@ -165,6 +176,42 @@ def compare_outputs(reference: list[dict], candidate: list[dict]) -> dict:
     }
 
 
+def evaluate_ar_correctness(
+    reference: list[dict], candidates: dict[str, list[dict]],
+) -> dict:
+    comparisons = compare_output_sets(reference, candidates)
+    expected_count = len(reference)
+    passed = all(
+        comparison["matched_prompts"] == expected_count and
+        comparison["identical_outputs"] == expected_count and
+        not comparison["discrepancies"]
+        for comparison in comparisons.values()
+    )
+    return {
+        "passed": passed,
+        "reference": "target_only_autoregressive_greedy",
+        "requirement": "exact_output_token_match_for_every_prompt_and_ssd_run",
+        "comparisons": comparisons,
+    }
+
+
+def compare_output_sets(reference: list[dict], candidates: dict[str, list[dict]]) -> dict:
+    comparisons = {}
+    for run_name, rows in candidates.items():
+        try:
+            comparisons[run_name] = compare_outputs(reference, rows)
+        except ValueError as error:
+            comparisons[run_name] = {
+                "matched_prompts": 0,
+                "identical_outputs": 0,
+                "mean_common_prefix_fraction": 0.0,
+                "discrepancies": [],
+                "gate_error": str(error),
+                "interpretation": "invalid_prompt_set",
+            }
+    return comparisons
+
+
 def build_command(args, name: str, allocation: list[int], output: Path, summary: Path) -> list[str]:
     command = [
         sys.executable, "bench.py", "--qwen", "--size", "32", "--gpus", str(args.gpus),
@@ -174,6 +221,19 @@ def build_command(args, name: str, allocation: list[int], output: Path, summary:
         "--flh", *(str(value) for value in allocation),
         "--flm", *(str(value) for value in allocation),
         "--name", name, "--dump_outputs", str(output), "--dump_summary", str(summary),
+    ]
+    command.append(f"--{args.dataset}")
+    return command
+
+
+def build_ar_command(args, output: Path, summary: Path, ar_gpus: int) -> list[str]:
+    command = [
+        sys.executable, "bench.py", "--qwen", "--size", "32", "--gpus", str(ar_gpus),
+        "--k", str(args.K), "--b", "1", "--temp", "0",
+        "--numseqs", str(args.numseqs), "--prompt_offset", str(args.prompt_offset),
+        "--output_len", str(args.output_len), "--strict_dataset",
+        "--name", "autoregressive_reference", "--dump_outputs", str(output),
+        "--dump_summary", str(summary),
     ]
     command.append(f"--{args.dataset}")
     return command
@@ -202,13 +262,15 @@ def main():
     if args.prompt_offset < 0 or args.repetitions < 1:
         raise ValueError("prompt_offset must be nonnegative and repetitions positive")
     validate_runner_settings(args.K, args.M, args.f)
+    ar_gpus = validate_gpu_topology(args.gpus)
     policies = {
         "uniform": validate_allocation("uniform", UNIFORM, args.K, args.M),
         "geometric": validate_allocation("geometric", GEOMETRIC, args.K, args.M),
         "static_dp": validate_allocation("static_dp", STATIC_DP, args.K, args.M),
         "empirical_dp": validate_allocation("empirical_dp", args.empirical, args.K, args.M),
     }
-    args.out.mkdir(parents=True, exist_ok=True)
+    if args.execute:
+        args.out.mkdir(parents=True, exist_ok=True)
     bench_dir = Path(__file__).resolve().parent
     environment = os.environ.copy()
     for variable in (
@@ -220,6 +282,8 @@ def main():
     outputs_by_run = {}
     measured_runs = []
     expected_count = args.numseqs * (4 if args.dataset == "all" else 1)
+    ar_output = (args.out / "autoregressive_reference.jsonl").resolve()
+    ar_summary = (args.out / "autoregressive_reference.summary.json").resolve()
     for repetition in range(1, args.repetitions + 1):
         names = list(policies)
         if repetition % 2 == 0:
@@ -240,6 +304,13 @@ def main():
                 measured_run = load_run_summary(
                     summary, policies[name], repetition, order, expected={
                         "run_name": run_name,
+                        "model_family": "qwen",
+                        "model_size": "32",
+                        "gpus": args.gpus,
+                        "speculative_decoding": True,
+                        "async_speculative_decoding": True,
+                        "batch_size": 1,
+                        "output_length": args.output_len,
                         "K": args.K,
                         "dataset": args.dataset,
                         "prompt_offset": args.prompt_offset,
@@ -249,46 +320,92 @@ def main():
                 measured_run["output_path"] = str(output)
                 measured_runs.append(measured_run)
 
+    ar_command = build_ar_command(args, ar_output, ar_summary, ar_gpus)
+    print(" ".join(ar_command), flush=True)
+    ar_run = None
+    ar_rows = None
+    if args.execute:
+        with (args.out / "autoregressive_reference.log").open("w") as log:
+            subprocess.run(
+                ar_command, cwd=bench_dir, env=environment,
+                stdout=log, stderr=subprocess.STDOUT, check=True)
+        ar_rows = load_output_rows(ar_output, expected_count)
+        ar_run = load_run_summary(
+            ar_summary, None, repetition=1, order=0, expected={
+                "run_name": "autoregressive_reference",
+                "model_family": "qwen",
+                "model_size": "32",
+                "gpus": ar_gpus,
+                "speculative_decoding": False,
+                "async_speculative_decoding": False,
+                "batch_size": 1,
+                "output_length": args.output_len,
+                "K": args.K,
+                "dataset": args.dataset,
+                "prompt_offset": args.prompt_offset,
+                "num_prompts": expected_count,
+                "temperature": 0,
+            })
+        ar_run["output_path"] = str(ar_output)
+
     if not args.execute:
         print("Dry run only. Re-run with --execute after reviewing commands.")
         return
 
+    correctness_gate = evaluate_ar_correctness(ar_rows, outputs_by_run)
     first_uniform = outputs_by_run["uniform_r1"]
-    comparisons = {
-        run_name: compare_outputs(first_uniform, rows)
-        for run_name, rows in outputs_by_run.items()
+    comparisons = compare_output_sets(first_uniform, {
+        run_name: rows for run_name, rows in outputs_by_run.items()
         if run_name != "uniform_r1"
-    }
+    })
     if args.calibration_outputs is not None:
-        for run_name in outputs_by_run:
-            output_path = args.out / f"{run_name}.jsonl"
+        for output_path in [
+            *(args.out / f"{run_name}.jsonl" for run_name in outputs_by_run),
+            ar_output,
+        ]:
             assert_disjoint_prompts(args.calibration_outputs, output_path)
     result = {
         "schema_version": 1,
         "result_provenance": "gpu-measured",
         "runs": measured_runs,
+        "autoregressive_reference": ar_run,
         "policy_aggregates": aggregate_policy_runs(measured_runs),
         "policies": policies,
         "settings": {
             "K": args.K, "M": args.M, "batch_size": 1, "temperature": 0,
             "dataset": args.dataset, "prompt_offset": args.prompt_offset,
-            "tracing_enabled": False,
+            "tracing_enabled": False, "ssd_gpus": args.gpus,
+            "ar_gpus": ar_gpus,
         },
         "engine_invariants": {
             "equal_budget": True,
-            "same_prompt_hashes": all(
-                comparison["matched_prompts"] == expected_count
-                for comparison in comparisons.values()),
+            "same_prompt_hashes": (
+                all(
+                    comparison["matched_prompts"] == expected_count and
+                    "gate_error" not in comparison
+                    for comparison in comparisons.values()) and
+                all(
+                    comparison["matched_prompts"] == expected_count and
+                    "gate_error" not in comparison
+                    for comparison in correctness_gate["comparisons"].values())),
+            "autoregressive_exact_match": correctness_gate["passed"],
             "positive_temperature_correctness": "not_evaluated",
         },
+        "correctness_gate": correctness_gate,
+        "throughput_results_valid": correctness_gate["passed"],
         "output_comparisons": comparisons,
         "counterfactual_replay_warning": (
-            "CPU replay screens allocations but does not model policy-induced context, "
-            "cache, scheduling, or numerical changes."),
+            "CPU replay is exact for the recorded extended ranking only. Tied logits can "
+            "make runtime torch.topk at a different fan-out select a different subset; "
+            "replay also does not model policy-induced context, cache, scheduling, or "
+            "numerical changes."),
     }
     result_path = args.out / "experiment_summary.json"
     result_path.write_text(json.dumps(result, indent=2))
     print(f"Saved {result_path}")
+    if not correctness_gate["passed"]:
+        raise RuntimeError(
+            f"AR correctness gate failed; throughput results are invalid (see {result_path})")
 
 
 if __name__ == "__main__":

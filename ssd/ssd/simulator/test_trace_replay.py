@@ -1,3 +1,4 @@
+import csv
 import json
 from itertools import product
 
@@ -6,9 +7,11 @@ import pytest
 
 from trace_replay import (
     CACHE_REPLACEMENT, COMPLETION, INITIAL_EMPTY, MISSING_OR_CORRUPT,
-    PREEMPTION, TraceRound, align_events, coverage, gain_matrix, grouped_split,
-    load_records, load_trace, prompt_disjoint_split, solve_prefix,
-    validate_logged_outcomes,
+    PREEMPTION, COUNTERFACTUAL_TIE_LIMITATION, TraceRound, align_events,
+    coverage, evaluate_policies, gain_matrix,
+    grouped_split, load_records, load_trace, parse_args, prompt_disjoint_split,
+    require_clean_calibration, main as replay_main, solve_prefix,
+    validate_logged_outcomes, validate_replay_policy,
 )
 
 
@@ -87,6 +90,45 @@ def test_prefix_dp_bruteforce():
     values=[sum(gains[k,:f].sum() for k,f in enumerate(candidate))
             for candidate in product(range(4),repeat=3) if sum(candidate)==4]
     assert F.sum()==4 and np.isclose(value,max(values))
+
+
+def test_replay_defaults_to_rank_depth_24_and_reports_all_four_policies():
+    args=parse_args(['trace.jsonl'])
+    assert args.R==24
+    rounds=demo_rounds();train=rounds[:4];test=rounds[4:]
+    rows=evaluate_policies(
+        train,test,K=2,R=3,M=4,geometric=[2,1,1],static_dp=[1,2,1])
+    assert [row['policy'] for row in rows]==[
+        'uniform','geometric','static_dp','empirical_prefix_dp']
+    assert all('calibration_hit' in row and 'heldout_hit' in row for row in rows)
+    assert 'tied logits' in COUNTERFACTUAL_TIE_LIMITATION
+    with pytest.raises(ValueError,match='sum'):
+        validate_replay_policy('bad',[1,1,1],2,3,4)
+
+
+def test_replay_cli_writes_four_shared_policy_rows_and_legacy_warning(tmp_path):
+    trace_path=tmp_path/'legacy.jsonl';output_path=tmp_path/'policies.csv'
+    records=[
+        {'alignment':'unaligned','request_id':request_id,'k':k,
+         'recovery_token':token,'candidates':[10,11,12]}
+        for request_id,k,token in [
+            ('A',0,10),('B',1,11),('C',2,12),('D',0,11)]
+    ]
+    trace_path.write_text('\n'.join(json.dumps(record) for record in records))
+    replay_main([
+        str(trace_path),'--K','2','--R','3','--M','4',
+        '--geometric','2','1','1','--static-dp','1','2','1',
+        '--allow-unvalidated-legacy','--out',str(output_path),
+    ])
+    with output_path.open(newline='') as source:
+        rows=list(csv.DictReader(source))
+    assert [row['policy'] for row in rows]==[
+        'uniform','geometric','static_dp','empirical_prefix_dp']
+    assert {row['test_rounds'] for row in rows}=={'1'}
+    assert {row['calibration_status'] for row in rows}=={
+        'unavailable_unaligned_legacy_exploratory'}
+    assert {row['ranking_semantics'] for row in rows}=={
+        'recorded_extended_ranking'}
 
 
 def test_engine_schema_alignment_hit_miss_metadata_and_exclusions_mixed_batch():
@@ -185,6 +227,10 @@ def test_inconsistent_logged_hit_is_excluded_before_gain_computation():
     trace=align_events(events,K=2,R=3,abstract=True)
     assert not trace.records
     assert trace.exclusion_counts[MISSING_OR_CORRUPT]==1
+    assert trace.replay_disagreement_count==1
+    with pytest.raises(ValueError,match='calibration blocked'):
+        require_clean_calibration(trace)
+    require_clean_calibration(trace,allow_disagreements=True)
 
 
 def test_cache_epoch_mismatch_is_replacement_not_miss():
@@ -269,6 +315,9 @@ def test_legacy_merged_rows_require_unaligned_label(tmp_path):
     trace=load_trace(path,2,3)
     assert trace.alignment=='unaligned'
     assert trace.records==tuple(load_records(path,2,3))
+    with pytest.raises(ValueError,match='aligned engine events'):
+        require_clean_calibration(trace)
+    require_clean_calibration(trace,allow_unvalidated_legacy=True)
 
 
 def test_truncated_legacy_candidate_list_rejected(tmp_path):

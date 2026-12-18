@@ -312,13 +312,20 @@ def dump_outputs(path, prompts, outputs, tokenizer, policy, dataset, provenance=
 
 def dump_summary(
     path, args, run_name, total_time, total_tokens, throughput, metrics,
-    num_prompts, temperature,
+    num_prompts, temperature, batch_size,
 ):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     summary = {
         "schema_version": 1,
         "result_provenance": "gpu-measured",
         "run_name": run_name,
+        "model_family": "qwen" if args.qwen else "llama",
+        "model_size": args.size,
+        "gpus": args.gpus,
+        "speculative_decoding": args.spec,
+        "async_speculative_decoding": bool(getattr(args, "async", False)),
+        "batch_size": batch_size,
+        "output_length": args.output_len,
         "dataset": dataset_label(args),
         "prompt_offset": args.prompt_offset,
         "num_prompts": num_prompts,
@@ -470,7 +477,7 @@ def main():
                     args.dump_summary, si, len(sweep_configs))
                 dump_summary(
                     summary_path, args, cur_run_name, total_time, total_tokens,
-                    throughput, metrics, num_reqs, temp)
+                    throughput, metrics, num_reqs, temp, b)
                 print(f"Wrote summary JSON: {summary_path}", flush=True)
 
             mode = "Eager" if args.eager else "CUDA Graphs"

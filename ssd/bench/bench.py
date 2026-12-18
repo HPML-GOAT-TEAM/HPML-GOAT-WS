@@ -273,11 +273,16 @@ def dump_outputs(
         for prompt_index, (prompt, output) in enumerate(zip(prompts, outputs)):
             prompt_ids = (list(prompt) if isinstance(prompt, list)
                           else tokenizer.encode(prompt))
+            prompt_text = (prompt if isinstance(prompt, str)
+                           else tokenizer.decode(
+                               prompt_ids, skip_special_tokens=True,
+                               clean_up_tokenization_spaces=False))
             source = (prompt_metadata[prompt_index]
                       if prompt_metadata is not None else {})
             output_file.write(json.dumps({
                 "prompt_index": prompt_index,
                 "prompt_ids": prompt_ids,
+                "prompt_text": prompt_text,
                 "output_ids": output["token_ids"],
                 "text": output["text"],
                 "policy": policy,

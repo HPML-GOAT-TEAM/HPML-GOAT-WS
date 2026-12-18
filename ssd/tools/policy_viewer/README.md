@@ -50,6 +50,7 @@ Accepted output fields are:
 ```json
 {
   "prompt_ids": [10, 11, 12],
+  "prompt_text": "optional decoded input prompt",
   "output_ids": [20, 21, 22],
   "text": "optional decoded text",
   "policy": "reference",
@@ -60,7 +61,14 @@ Accepted output fields are:
 }
 ```
 
-`token_ids` and `output.token_ids` are accepted aliases for `output_ids`. A full JSON array of records is also accepted, although JSONL is preferred for benchmark output. The prompt selector and comparison panels show `dataset`, `dataset_row`, and non-default `split` values; `--all` benchmark outputs retain the actual HumanEval, Alpaca, GSM8K, or UltraFeedback source for each prompt rather than collapsing every row to `all`.
+`token_ids` and `output.token_ids` are accepted aliases for `output_ids`. `prompt` and `input_text` are accepted aliases for `prompt_text`. A full JSON array of records is also accepted, although JSONL is preferred for benchmark output. The prompt selector and comparison panels show `dataset`, `dataset_row`, and non-default `split` values; `--all` benchmark outputs retain the actual HumanEval, Alpaca, GSM8K, or UltraFeedback source for each prompt rather than collapsing every row to `all`.
+
+Older GPU output files that only contain `prompt_ids` can be copied into viewer-ready JSONL files without modifying the measured originals:
+
+```bash
+python enrich_prompt_text.py comparison/*.jsonl \
+  --model /path/to/model/snapshot --output-dir comparison/viewer
+```
 
 ### Structured summaries
 

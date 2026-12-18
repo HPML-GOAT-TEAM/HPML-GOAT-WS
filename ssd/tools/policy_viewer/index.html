@@ -57,14 +57,14 @@ pre{padding:14px;background:#0b1020;border:1px solid #283149;border-radius:9px;w
     <div class="stat"><span>Mean common token prefix</span><strong id="prefix">-</strong></div>
     <div class="stat"><span>Mean first mismatch position</span><strong id="mismatch">-</strong></div>
   </div>
-  <div class="card"><label for="prompt">Choose a prompt</label><select id="prompt"></select><div class="muted" id="promptInfo" style="margin-top:10px"></div></div>
+  <div class="card"><label for="prompt">Choose a prompt</label><select id="prompt"></select><div class="muted" id="promptInfo" style="margin-top:10px"></div><h2 style="margin-top:18px">Input prompt</h2><pre id="promptText"></pre></div>
   <div class="card">
     <h2>Token window</h2>
     <div class="navigator">
       <button type="button" id="previousWindow">Previous window</button><button type="button" id="nextWindow">Next window</button>
       <button type="button" id="firstMismatch">First mismatch</button><button type="button" id="nextMismatch">Next mismatch</button>
       <label for="jumpPosition">Position<input type="number" id="jumpPosition" min="0" step="1" inputmode="numeric"></label><button type="button" id="jump">Jump</button>
-      <label for="windowSize">Window<select id="windowSize"><option>64</option><option selected>128</option><option>256</option><option>512</option></select></label>
+      <label for="windowSize">Window<select id="windowSize"><option>20</option><option>64</option><option selected>128</option><option>256</option><option>512</option></select></label>
       <span class="range" id="windowRange"></span>
     </div>
     <div class="muted">Positions are zero-based. Both sides use the same window; absent tokens are shown explicitly.</div>
@@ -89,6 +89,7 @@ for(const select of document.querySelectorAll('.provenance-select')){
 function tokenIds(values){return Array.isArray(values)&&values.every(value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0)?values:null}
 function outputIds(row){return tokenIds(row.output_ids??row.token_ids??row.output?.token_ids)}
 function identity(row){const promptIds=tokenIds(row.prompt_ids);if(promptIds)return 'tokens:'+JSON.stringify(promptIds);if(typeof row.prompt_id==='string')return 'id:string:'+JSON.stringify(row.prompt_id);if(typeof row.prompt_id==='number'&&Number.isSafeInteger(row.prompt_id)&&row.prompt_id>=0)return 'id:number:'+row.prompt_id;return null}
+function inputPrompt(row){const value=row.prompt_text??row.prompt??row.input_text??row.metadata?.prompt_text;return typeof value==='string'?value:null}
 function sourceMetadata(row){const hasRow=Object.prototype.hasOwnProperty.call(row,'dataset_row'),hasSplit=Object.prototype.hasOwnProperty.call(row,'split');return {dataset:row.dataset??row.run_metadata?.dataset??'dataset unspecified',dataset_row:hasRow?row.dataset_row:(row.run_metadata?.dataset_row??null),split:hasSplit?row.split:(row.run_metadata?.split??'unspecified')}}
 function sourceIdentity(row){return JSON.stringify(sourceMetadata(row))}
 function datasetLabel(value){return ({humaneval:'HumanEval',alpaca:'Alpaca',gsm:'GSM8K',ultrafeedback:'UltraFeedback',c4:'C4'})[value]??String(value)}
@@ -137,6 +138,7 @@ function selectPair(index){
   state.pairIndex=index;state.windowStart=0;state.mismatchCursor=-1;const pair=state.pairs[index];const left=outputIds(pair.left),right=outputIds(pair.right),prefix=commonPrefix(left,right);const mismatch=prefix<Math.max(left.length,right.length)?prefix:'none';
   const leftSource=sourceLabel(pair.left),rightSource=sourceLabel(pair.right),sourceText=sourceIdentity(pair.left)===sourceIdentity(pair.right)?leftSource:`${leftSource} vs ${rightSource} · Source metadata differs`;
   byId('promptInfo').textContent=`${sourceText} · Common prefix ${prefix} tokens · First differing index ${mismatch} · ${pair.id.startsWith('tokens:')?'Matched by exact prompt token IDs':'Matched by prompt position/ID'}`;
+  const leftPrompt=inputPrompt(pair.left),rightPrompt=inputPrompt(pair.right);byId('promptText').textContent=leftPrompt??rightPrompt??`Prompt text was not saved. Token IDs: ${JSON.stringify(pair.left.prompt_ids??pair.right.prompt_ids??[])}`;if(leftPrompt!==null&&rightPrompt!==null&&leftPrompt!==rightPrompt)byId('promptInfo').textContent+=' · Prompt text metadata differs';
   for(const [side,row,values] of [['Left',pair.left,left],['Right',pair.right,right]]){byId('text'+side).textContent=String(row.text??row.output?.text??'(no decoded text saved)');byId('label'+side).textContent=String(row.policy??row.run_name??(side==='Left'?'reference':'comparison'));byId('meta'+side).textContent=`${values.length} tokens · ${sourceLabel(row)}`;setBadge('badge'+side,rowProvenance(row,side))}
   renderWindow()
 }

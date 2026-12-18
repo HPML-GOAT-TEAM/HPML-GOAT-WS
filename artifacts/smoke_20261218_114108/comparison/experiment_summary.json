@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "result_provenance": "gpu-measured",
+  "runs": [
+    {
+      "name": "uniform_r1",
+      "result_provenance": "gpu-measured",
+      "allocation": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "repetition": 1,
+      "execution_order": 1,
+      "metrics": {
+        "total_time_seconds": 50.656651735305786,
+        "total_tokens": 64,
+        "throughput_tokens_per_second": 1.2634076238282919
+      },
+      "summary_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/uniform_r1.summary.json",
+      "output_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/uniform_r1.jsonl"
+    },
+    {
+      "name": "geometric_r1",
+      "result_provenance": "gpu-measured",
+      "allocation": [
+        4,
+        4,
+        3,
+        3,
+        2,
+        2,
+        2,
+        4
+      ],
+      "repetition": 1,
+      "execution_order": 2,
+      "metrics": {
+        "total_time_seconds": 51.734626054763794,
+        "total_tokens": 64,
+        "throughput_tokens_per_second": 1.2370824896318506
+      },
+      "summary_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/geometric_r1.summary.json",
+      "output_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/geometric_r1.jsonl"
+    },
+    {
+      "name": "static_dp_r1",
+      "result_provenance": "gpu-measured",
+      "allocation": [
+        6,
+        5,
+        3,
+        3,
+        2,
+        2,
+        1,
+        2
+      ],
+      "repetition": 1,
+      "execution_order": 3,
+      "metrics": {
+        "total_time_seconds": 51.085116386413574,
+        "total_tokens": 64,
+        "throughput_tokens_per_second": 1.2528110832888544
+      },
+      "summary_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/static_dp_r1.summary.json",
+      "output_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/static_dp_r1.jsonl"
+    },
+    {
+      "name": "empirical_dp_r1",
+      "result_provenance": "gpu-measured",
+      "allocation": [
+        9,
+        11,
+        0,
+        0,
+        0,
+        3,
+        0,
+        1
+      ],
+      "repetition": 1,
+      "execution_order": 4,
+      "metrics": {
+        "total_time_seconds": 50.85808229446411,
+        "total_tokens": 64,
+        "throughput_tokens_per_second": 1.2584037209552115
+      },
+      "summary_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/empirical_dp_r1.summary.json",
+      "output_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/empirical_dp_r1.jsonl"
+    }
+  ],
+  "autoregressive_reference": {
+    "name": "autoregressive_reference",
+    "result_provenance": "gpu-measured",
+    "allocation": null,
+    "repetition": 1,
+    "execution_order": 0,
+    "metrics": {
+      "total_time_seconds": 2.6690590381622314,
+      "total_tokens": 64,
+      "throughput_tokens_per_second": 23.97848795584039
+    },
+    "summary_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/autoregressive_reference.summary.json",
+    "output_path": "/data/bk3024/results/fanout_allocation/smoke_20261218_114108/comparison/autoregressive_reference.jsonl"
+  },
+  "policy_aggregates": {
+    "uniform": {
+      "repetitions": 1,
+      "mean_throughput_tokens_per_second": 1.2634076238282919,
+      "population_stddev_throughput_tokens_per_second": 0.0
+    },
+    "geometric": {
+      "repetitions": 1,
+      "mean_throughput_tokens_per_second": 1.2370824896318506,
+      "population_stddev_throughput_tokens_per_second": 0.0
+    },
+    "static_dp": {
+      "repetitions": 1,
+      "mean_throughput_tokens_per_second": 1.2528110832888544,
+      "population_stddev_throughput_tokens_per_second": 0.0
+    },
+    "empirical_dp": {
+      "repetitions": 1,
+      "mean_throughput_tokens_per_second": 1.2584037209552115,
+      "population_stddev_throughput_tokens_per_second": 0.0
+    }
+  },
+  "policies": {
+    "uniform": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "geometric": [
+      4,
+      4,
+      3,
+      3,
+      2,
+      2,
+      2,
+      4
+    ],
+    "static_dp": [
+      6,
+      5,
+      3,
+      3,
+      2,
+      2,
+      1,
+      2
+    ],
+    "empirical_dp": [
+      9,
+      11,
+      0,
+      0,
+      0,
+      3,
+      0,
+      1
+    ]
+  },
+  "settings": {
+    "K": 7,
+    "M": 24,
+    "batch_size": 1,
+    "temperature": 0,
+    "dataset": "humaneval",
+    "prompt_offset": 4,
+    "tracing_enabled": false,
+    "ssd_gpus": 3,
+    "ar_gpus": 2
+  },
+  "engine_invariants": {
+    "equal_budget": true,
+    "same_prompt_hashes": true,
+    "autoregressive_exact_match": true,
+    "positive_temperature_correctness": "not_evaluated"
+  },
+  "correctness_gate": {
+    "passed": true,
+    "reference": "target_only_autoregressive_greedy",
+    "requirement": "exact_output_token_match_for_every_prompt_and_ssd_run",
+    "comparisons": {
+      "uniform_r1": {
+        "matched_prompts": 2,
+        "identical_outputs": 2,
+        "mean_common_prefix_fraction": 1.0,
+        "discrepancies": [],
+        "interpretation": "diagnostic_only_investigate_discrepancies"
+      },
+      "geometric_r1": {
+        "matched_prompts": 2,
+        "identical_outputs": 2,
+        "mean_common_prefix_fraction": 1.0,
+        "discrepancies": [],
+        "interpretation": "diagnostic_only_investigate_discrepancies"
+      },
+      "static_dp_r1": {
+        "matched_prompts": 2,
+        "identical_outputs": 2,
+        "mean_common_prefix_fraction": 1.0,
+        "discrepancies": [],
+        "interpretation": "diagnostic_only_investigate_discrepancies"
+      },
+      "empirical_dp_r1": {
+        "matched_prompts": 2,
+        "identical_outputs": 2,
+        "mean_common_prefix_fraction": 1.0,
+        "discrepancies": [],
+        "interpretation": "diagnostic_only_investigate_discrepancies"
+      }
+    }
+  },
+  "throughput_results_valid": true,
+  "output_comparisons": {
+    "geometric_r1": {
+      "matched_prompts": 2,
+      "identical_outputs": 2,
+      "mean_common_prefix_fraction": 1.0,
+      "discrepancies": [],
+      "interpretation": "diagnostic_only_investigate_discrepancies"
+    },
+    "static_dp_r1": {
+      "matched_prompts": 2,
+      "identical_outputs": 2,
+      "mean_common_prefix_fraction": 1.0,
+      "discrepancies": [],
+      "interpretation": "diagnostic_only_investigate_discrepancies"
+    },
+    "empirical_dp_r1": {
+      "matched_prompts": 2,
+      "identical_outputs": 2,
+      "mean_common_prefix_fraction": 1.0,
+      "discrepancies": [],
+      "interpretation": "diagnostic_only_investigate_discrepancies"
+    }
+  },
+  "counterfactual_replay_warning": "CPU replay is exact for the recorded extended ranking only. Tied logits can make runtime torch.topk at a different fan-out select a different subset; replay also does not model policy-induced context, cache, scheduling, or numerical changes."
+}

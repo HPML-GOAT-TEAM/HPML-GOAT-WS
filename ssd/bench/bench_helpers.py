@@ -146,18 +146,26 @@ def load_dataset_token_ids(
     num_prompts: int,
     input_len: int,
     use_chat_template: bool = False,
+    prompt_offset: int = 0,
+    strict: bool = False,
 ) -> Optional[List[List[int]]]:
     """Load and tokenize dataset prompts to token ids, padding/truncating to target length.
 
     target_len = max(len(text_tokens), input_len)
     """
+    if prompt_offset < 0:
+        raise ValueError("prompt_offset must be nonnegative")
     if dataset_name not in DATASET_PATHS:
+        if strict:
+            raise ValueError(f"Unknown dataset {dataset_name}")
         print(
             f"Warning: Unknown dataset {dataset_name}, falling back to random tokens")
         return None
 
     dataset_file_path = DATASET_PATHS[dataset_name]
     if not os.path.exists(dataset_file_path):
+        if strict:
+            raise FileNotFoundError(f"Dataset file not found at {dataset_file_path}")
         print(
             f"Warning: Dataset file not found at {dataset_file_path}, falling back to random tokens")
         return None
@@ -166,7 +174,9 @@ def load_dataset_token_ids(
         tokenizer = AutoTokenizer.from_pretrained(model_path)
         prompts: List[List[int]] = []
         with open(dataset_file_path, "r") as f:
-            for _, line in enumerate(f):
+            for row_idx, line in enumerate(f):
+                if row_idx < prompt_offset:
+                    continue
                 if len(prompts) >= num_prompts:
                     break
                 data = json.loads(line.strip())
@@ -186,8 +196,14 @@ def load_dataset_token_ids(
                 else:
                     truncated_tokens = tokens
                 prompts.append(truncated_tokens)
+        if strict and len(prompts) != num_prompts:
+            raise ValueError(
+                f"Dataset {dataset_name} has only {len(prompts)} prompts after offset "
+                f"{prompt_offset}; expected {num_prompts}")
         return prompts
     except Exception as e:
+        if strict:
+            raise ValueError(f"Error loading {dataset_name} prompts: {e}") from e
         print(
             f"Warning: Error loading {dataset_name} prompts: {e}, falling back to random tokens")
         return None
@@ -198,6 +214,8 @@ def load_all_dataset_token_ids(
     num_prompts_per_dataset: int,
     input_len: int,
     use_chat_template: bool = False,
+    prompt_offset: int = 0,
+    strict: bool = False,
 ) -> List[List[int]]:
     """Load tokenized prompts from a union of datasets, falling back to random when needed."""
     datasets = ["humaneval", "alpaca", "gsm", "ultrafeedback"]
@@ -208,10 +226,22 @@ def load_all_dataset_token_ids(
             f"Loading {num_prompts_per_dataset} prompts from {dataset_name}...")
         dataset_prompts = load_dataset_token_ids(
             dataset_name, model_path, num_prompts_per_dataset, input_len,
-            use_chat_template=use_chat_template)
+            use_chat_template=use_chat_template, prompt_offset=prompt_offset,
+            strict=strict)
         if dataset_prompts is not None:
+            if len(dataset_prompts) < num_prompts_per_dataset:
+                missing = num_prompts_per_dataset - len(dataset_prompts)
+                print(
+                    f"Warning: {dataset_name} returned {len(dataset_prompts)} prompts; "
+                    f"adding {missing} random prompts")
+                dataset_prompts.extend([
+                    [randint(0, 10000) for _ in range(input_len)]
+                    for _ in range(missing)
+                ])
             all_prompts.extend(dataset_prompts)
         else:
+            if strict:
+                raise ValueError(f"Failed to load required dataset {dataset_name}")
             print(
                 f"Failed to load {dataset_name}, adding random tokens instead")
             random_prompts = [[randint(0, 10000) for _ in range(
@@ -257,12 +287,17 @@ def generate_benchmark_inputs(
         return None, prompt_token_ids, None
 
     use_chat_template = getattr(args, "chat_template", False) or getattr(args, "eagle", False)
+    prompt_offset = getattr(args, "prompt_offset", 0)
+    strict = getattr(args, "strict_dataset", False)
 
     if getattr(args, "all", False):
         token_ids = load_all_dataset_token_ids(
             model_path, args.numseqs, args.input_len,
-            use_chat_template=use_chat_template)
+            use_chat_template=use_chat_template, prompt_offset=prompt_offset,
+            strict=strict)
         if not token_ids:
+            if strict:
+                raise ValueError("All-dataset mode produced no prompts")
             print("Warning: All dataset loading failed, falling back to random tokens")
             token_ids = [[randint(0, 10000) for _ in range(
                 args.input_len)] for _ in range(args.numseqs * 4)]
@@ -282,8 +317,11 @@ def generate_benchmark_inputs(
 
     dataset_prompts = load_dataset_token_ids(
         dataset_name, model_path, args.numseqs, args.input_len,
-        use_chat_template=use_chat_template)
+        use_chat_template=use_chat_template, prompt_offset=prompt_offset,
+        strict=strict)
     if dataset_prompts is None:
+        if strict:
+            raise ValueError(f"Dataset {dataset_name} produced no prompts")
         token_ids = [[randint(0, 10000) for _ in range(args.input_len)]
                      for _ in range(args.numseqs)]
     else:

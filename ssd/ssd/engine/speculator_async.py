@@ -25,6 +25,7 @@ class SpeculatorAsync(SpeculatorBase):
         draft_runner_rank: int,
         tokenizer: AutoTokenizer,
         verbose: bool,
+        trace_enabled: bool = False,
     ):
         super().__init__(lookahead, device)
         self.async_fan_out = async_fan_out
@@ -37,6 +38,7 @@ class SpeculatorAsync(SpeculatorBase):
         self.draft_runner_rank = draft_runner_rank
         self.tokenizer = tokenizer
         self.verbose = verbose
+        self.trace_enabled = trace_enabled
         self.K = lookahead
 
         # Pre-allocate handshake send/recv buffers (reused every step)
@@ -58,6 +60,9 @@ class SpeculatorAsync(SpeculatorBase):
         self._fused_response = torch.empty(B + B * self.K, dtype=torch.int64, device=d)
         self._logits_q = torch.empty(B, self.K, self.vocab_size, dtype=self.draft_dtype, device=d)
         self._extend_counts = torch.zeros(B, dtype=torch.int64, device=d)
+        if self.trace_enabled:
+            self._spec_rounds = torch.empty(B, dtype=torch.int64, device=d)
+            self._lookup_rounds = torch.empty(B, dtype=torch.int64, device=d)
 
     def prefill(self, seqs: list[Sequence], verify_result: VerifyResult) -> SpeculateResult:
         eagle_acts = verify_result.eagle_acts
@@ -92,6 +97,8 @@ class SpeculatorAsync(SpeculatorBase):
     def speculate(self, seqs: list[Sequence], verify_result: VerifyResult) -> SpeculateResult:
         for seq in seqs:
             assert seq.recovery_token_id is not None
+            if self.trace_enabled:
+                seq.spec_round += 1
             seq.append_token(seq.recovery_token_id)
 
         if self.verbose:
@@ -139,6 +146,10 @@ class SpeculatorAsync(SpeculatorBase):
             self._cache_keys[i, 2] = seq.recovery_token_id
             self._num_tokens_buf[i] = seq.num_tokens
             self._temps_buf[i] = seq.draft_temperature if seq.draft_temperature is not None else seq.temperature
+            if self.trace_enabled:
+                self._spec_rounds[i] = seq.spec_round
+                self._lookup_rounds[i] = (
+                    seq.pending_lookup_round if seq.pending_lookup_round is not None else -1)
             bt = seq.draft_block_table
             bt_len = len(bt)
             if bt_len > 0:
@@ -149,11 +160,13 @@ class SpeculatorAsync(SpeculatorBase):
         dist.send(self._cmd, dst=self.draft_runner_rank, group=self.async_pg)
         dist.send(self._meta, dst=self.draft_runner_rank, group=self.async_pg)
         temps_as_int64 = self._temps_buf.view(torch.int32).to(torch.int64)
-        send_int64(
-            self.async_pg, self.draft_runner_rank,
+        payload = [
             self._cache_keys, self._num_tokens_buf,
             self._block_tables_buf.to(torch.int64), temps_as_int64,
-        )
+        ]
+        if self.trace_enabled:
+            payload.extend([self._spec_rounds, self._lookup_rounds])
+        send_int64(self.async_pg, self.draft_runner_rank, *payload)
 
         if eagle:
             recovery_activations = torch.stack(

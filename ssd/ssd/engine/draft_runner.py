@@ -10,6 +10,7 @@ from ssd.utils.context import set_context, reset_context
 from ssd.utils.async_helpers.async_spec_helpers import get_forked_recovery_tokens_from_logits, make_glue_decode_input_ids
 from ssd.utils.async_helpers.nccl_pack import recv_int64
 from ssd.engine.helpers.cudagraph_helpers import flush_draft_profile
+from ssd.trace_events import TraceEventWriter
 from ssd.utils.nvtx import nvtx_range
 
 PROFILE_DRAFT = os.environ.get("SSD_PROFILE_DRAFT", "0") == "1"
@@ -37,6 +38,13 @@ class DraftRunner(ModelRunner):
         self.is_draft = True # this is is_draft, use self.config.draft for the draft model path 
         self.prev_num_tokens = None
         super().__init__(self.draft_cfg, rank=rank, event=None, is_draft=True, num_tp_gpus=1, init_q=init_q)
+
+        self._cache_epoch = -1
+        self._active_cache_epoch = None
+        self.trace_writer = None
+        if self.config.trace_dir is not None:
+            self.trace_writer = TraceEventWriter(
+                self.config.trace_dir, "draft_events.jsonl", self.config.trace_run_id)
         
         if self.config.use_eagle:
             assert self.config.jit_speculate, \
@@ -109,6 +117,7 @@ class DraftRunner(ModelRunner):
         self.tree_cache_tokens = None
         self.tree_cache_logits = None
         self.tree_cache_activations = None
+        self._active_cache_epoch = None
 
     def _init_prealloc_buffers(self):
         # PERFORMANCE: pre-allocate constant tensors used every draft step to avoid repeated CUDA mallocs
@@ -297,7 +306,8 @@ class DraftRunner(ModelRunner):
 
         # Receive all request payload in one fused int64 burst (includes temperatures encoded as int64)
         max_blocks = self.config.max_blocks
-        fused_total = (3 * B) + B + (B * max_blocks) + B  # +B for temps_as_int64
+        trace_fields = 2 * B if self.trace_writer is not None else 0
+        fused_total = (3 * B) + B + (B * max_blocks) + B + trace_fields
         fused_req = recv_int64(self.async_pg, src=0,
                                total_length=fused_total, device=self.device)
         off = 0
@@ -311,6 +321,13 @@ class DraftRunner(ModelRunner):
         off += B * max_blocks
         temps_as_int64 = fused_req[off:off + B]
         off += B
+        spec_rounds = None
+        lookup_rounds = None
+        if self.trace_writer is not None:
+            spec_rounds = fused_req[off:off + B]
+            off += B
+            lookup_rounds = fused_req[off:off + B]
+            off += B
         assert off == fused_total
         temperatures = temps_as_int64.to(torch.int32).view(torch.float32)
 
@@ -350,6 +367,31 @@ class DraftRunner(ModelRunner):
         out_tokens, out_logits, glue_decode_input_ids, cache_hits, out_activations = self.hit_cache_and_respond(
             cache_keys, B, K, num_tokens, temperatures, draft_block_tables, target_recovery_activations)
 
+        if self.trace_writer is not None:
+            keys_cpu = cache_keys.cpu().tolist()
+            hits_cpu = cache_hits.cpu().tolist()
+            spec_rounds_cpu = spec_rounds.cpu().tolist()
+            lookup_rounds_cpu = lookup_rounds.cpu().tolist()
+            for key, hit, spec_round, lookup_round in zip(
+                    keys_cpu, hits_cpu, spec_rounds_cpu, lookup_rounds_cpu):
+                has_source = lookup_round >= 0
+                cache_state = (
+                    "active" if has_source and self._active_cache_epoch is not None
+                    else "cache_replacement" if has_source else "initial_empty")
+                self.trace_writer.write(
+                    "cache_lookup",
+                    seq_id=int(key[0]),
+                    request_id=f"seq-{int(key[0])}",
+                    spec_round=int(spec_round),
+                    source_verification_round=(int(lookup_round) if lookup_round >= 0 else None),
+                    source_cache_epoch=(self._active_cache_epoch if has_source else None),
+                    lookup_key=[int(value) for value in key],
+                    accepted_prefix=(int(key[1]) if lookup_round >= 0 else None),
+                    recovery_token=int(key[2]),
+                    observed_hit=bool(hit),
+                    cache_state=cache_state,
+                )
+
         if self.config.verbose:
             print(f"[CACHE RESPONSE]", flush=True)
             for i in range(B):
@@ -378,6 +420,8 @@ class DraftRunner(ModelRunner):
             "extend_counts": extend_counts,
             "extend_eagle_acts": extend_eagle_acts,
             "extend_token_ids": extend_token_ids,
+            "spec_rounds": spec_rounds,
+            "lookup_rounds": lookup_rounds,
         }
 
         return glue_decode_input_ids, partial_tree_decode_args
@@ -692,13 +736,71 @@ class DraftRunner(ModelRunner):
         else:
             gd_for_fork = glue_decode_input_ids.reshape(B, K + 1)
 
-        forked_rec_tokens = get_forked_recovery_tokens_from_logits(
-            self.config,
-            glue_decode_logits,
-            cache_hits,
-            gd_for_fork,
-            tokenizer=self.tokenizer,
-        ).view(-1)
+        trace_predictions = None
+        if self.trace_writer is None:
+            forked_rec_tokens = get_forked_recovery_tokens_from_logits(
+                self.config, glue_decode_logits, cache_hits, gd_for_fork,
+                tokenizer=self.tokenizer).view(-1)
+        else:
+            torch.cuda.synchronize()
+            trace_start = time.perf_counter()
+            selected, selected_idx, selected_values, masked_logits = get_forked_recovery_tokens_from_logits(
+                self.config, glue_decode_logits, cache_hits, gd_for_fork,
+                tokenizer=self.tokenizer, return_details=True)
+            forked_rec_tokens = selected.view(-1)
+            max_capacity = min(
+                self.config.trace_rank_depth + selected_idx.shape[-1],
+                masked_logits.shape[-1])
+            extra_values, extra_idx = torch.topk(masked_logits, max_capacity, dim=-1)
+            torch.cuda.synchronize()
+
+            selected_idx_cpu = selected_idx.cpu().tolist()
+            selected_values_cpu = selected_values.float().cpu().tolist()
+            extra_idx_cpu = extra_idx.cpu().tolist()
+            extra_values_cpu = extra_values.float().cpu().tolist()
+            paths_cpu = gd_for_fork.cpu().tolist()
+            seq_ids_cpu = partial_tree_decode_args["seq_ids"].cpu().tolist()
+            spec_rounds_cpu = partial_tree_decode_args["spec_rounds"].cpu().tolist()
+            hits_cpu = cache_hits.cpu().tolist()
+            trace_extract_ms = (time.perf_counter() - trace_start) * 1000
+
+            trace_predictions = []
+            for b in range(B):
+                allocation = (self.config.fan_out_list if hits_cpu[b]
+                              else self.config.fan_out_list_miss)
+                rankings, scores, selected_candidates = [], [], []
+                for k in range(K + 1):
+                    capacity = min(
+                        self.config.trace_rank_depth,
+                        masked_logits.shape[-1] - (1 if k < K else 0))
+                    excluded_token = paths_cpu[b][k + 1] if k < K else None
+                    ranked, ranked_scores = [], []
+                    for token, score_value in zip(
+                            selected_idx_cpu[b][k], selected_values_cpu[b][k]):
+                        if token != excluded_token and token not in ranked and len(ranked) < capacity:
+                            ranked.append(int(token))
+                            ranked_scores.append(float(score_value))
+                    for token, score_value in zip(
+                            extra_idx_cpu[b][k], extra_values_cpu[b][k]):
+                        if token != excluded_token and token not in ranked and len(ranked) < capacity:
+                            ranked.append(int(token))
+                            ranked_scores.append(float(score_value))
+                    rankings.append(ranked)
+                    scores.append(ranked_scores)
+                    selected_candidates.append(ranked[:allocation[k]])
+                trace_predictions.append({
+                    "seq_id": int(seq_ids_cpu[b]),
+                    "request_id": f"seq-{int(seq_ids_cpu[b])}",
+                    "spec_round": int(spec_rounds_cpu[b]),
+                    "construction_cache_hit": bool(hits_cpu[b]),
+                    "draft_path": [int(token) for token in paths_cpu[b]],
+                    "allocation": [int(value) for value in allocation],
+                    "candidate_rankings": rankings,
+                    "candidate_scores": scores,
+                    "selected_candidates": selected_candidates,
+                    "trace_extract_ms": trace_extract_ms / B,
+                    "candidate_policy": "legacy_torch_topk",
+                })
 
         tree_decode_args = {
             "metadata_ints": _pre_metadata_ints,
@@ -711,6 +813,9 @@ class DraftRunner(ModelRunner):
             "seq_ids_expanded": _pre_seq_ids_expanded,
             "cache_hits": cache_hits,
             "cache_hits_list": cache_hits_list,
+            "seq_ids": partial_tree_decode_args["seq_ids"],
+            "spec_rounds": partial_tree_decode_args["spec_rounds"],
+            "trace_predictions": trace_predictions,
         }
         tree_decode_args["hidden_states"] = tree_hidden_states
         return tree_decode_args
@@ -833,6 +938,21 @@ class DraftRunner(ModelRunner):
         self.tree_cache_tokens = tokens
         self.tree_cache_logits = logits
         self.tree_cache_activations = activations
+        self._cache_epoch += 1
+        self._active_cache_epoch = self._cache_epoch
+
+        if self.trace_writer is not None and payload.get("trace_predictions") is not None:
+            serialization_ms = 0.0
+            for prediction in payload["trace_predictions"]:
+                serialization_ms += self.trace_writer.write(
+                    "prediction_created", cache_epoch=self._active_cache_epoch,
+                    **prediction)
+            self.trace_writer.write(
+                "trace_overhead",
+                cache_epoch=self._active_cache_epoch,
+                serialization_ms=serialization_ms,
+                batch_size=len(payload["trace_predictions"]),
+            )
         
         # Print cache population details
         if self.config.verbose:
@@ -930,6 +1050,8 @@ class DraftRunner(ModelRunner):
                 if self._draft_step_times:
                     avg_ms = sum(self._draft_step_times) * 1000 / len(self._draft_step_times)
                     print(f"[metrics] Avg draft step time (ms): {avg_ms:.2f}", flush=True)
+                if self.trace_writer is not None:
+                    self.trace_writer.close()
                 self.exit()
                 break
 

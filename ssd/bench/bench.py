@@ -62,6 +62,14 @@ def parse_arguments():
     parser.add_argument("--prompt_offset", type=int, default=0, help="Skip first N prompts per dataset (for variance testing)")
     parser.add_argument("--all", action="store_true", help="Use numseqs from each dataset (union dataset with numseqs*4 total)")
     parser.add_argument("--chat_template", action="store_true", help="Wrap dataset prompts in chat template before tokenizing")
+    parser.add_argument("--strict_dataset", action="store_true", help="Fail instead of using random fallback when dataset loading is invalid")
+    parser.add_argument("--dump_outputs", type=str, default=None, help="Write prompt/output token IDs as JSONL")
+    parser.add_argument("--dump_summary", type=str, default=None, help="Write structured benchmark summary JSON")
+
+    # Opt-in research tracing. Never enable for final throughput measurements.
+    parser.add_argument("--trace_dir", type=str, default=None, help="Write aligned target/draft trace events to this directory")
+    parser.add_argument("--trace_rank_depth", type=int, default=24, help="Candidate ranking depth recorded in trace mode")
+    parser.add_argument("--trace_run_id", type=str, default=None, help="Stable trace run identifier")
 
     # Debugging and logging
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
@@ -174,6 +182,9 @@ def create_llm_kwargs(args, draft_path):
         sampler_x=args.x,
         jit_speculate=(args.backup == "jit"),
         max_steps=args.max_steps,
+        trace_dir=args.trace_dir,
+        trace_rank_depth=args.trace_rank_depth,
+        trace_run_id=args.trace_run_id,
     )
 
     if args.flh is not None:
@@ -225,19 +236,109 @@ def log_wandb_metrics(args, metrics, total_tokens, total_time, throughput, model
     wandb.log(wandb_metrics)
 
 
-def run_benchmark(args, llm, prompts, sampling_params):
+def run_benchmark(args, llm, prompts, sampling_params, request_metadata=None):
     """Run the actual benchmark and return results."""
     if args.wandb:
         wandb.log({"sequences_processed": 0, "total_sequences": len(prompts)})
 
     start_time = time.time()
-    outputs, metrics = llm.generate(prompts, sampling_params)
+    outputs, metrics = llm.generate(
+        prompts, sampling_params, request_metadata=request_metadata)
     total_time = time.time() - start_time
 
     if args.wandb:
         wandb.log({"sequences_processed": len(prompts), "total_sequences": len(prompts)})
 
     return outputs, total_time, metrics
+
+
+def dataset_label(args):
+    if args.all:
+        return "all"
+    for flag, name in (
+        (args.humaneval, "humaneval"), (args.alpaca, "alpaca"),
+        (args.c4, "c4"), (args.ultrafeedback, "ultrafeedback"),
+        (args.random, "random"), (args.example, "example"),
+    ):
+        if flag:
+            return name
+    return "gsm"
+
+
+def build_request_metadata(args, num_prompts):
+    if args.all:
+        names = ["humaneval", "alpaca", "gsm", "ultrafeedback"]
+        return [
+            {
+                "dataset": names[min(i // args.numseqs, len(names) - 1)],
+                "dataset_row": args.prompt_offset + (i % args.numseqs),
+                "split": "unspecified",
+            }
+            for i in range(num_prompts)
+        ]
+    return [
+        {
+            "dataset": dataset_label(args),
+            "dataset_row": args.prompt_offset + i,
+            "split": "unspecified",
+        }
+        for i in range(num_prompts)
+    ]
+
+
+def output_path_for_sweep(path, sweep_index, sweep_count):
+    if sweep_count == 1:
+        return path
+    root, ext = os.path.splitext(path)
+    return f"{root}_sweep{sweep_index}{ext or '.jsonl'}"
+
+
+def dump_outputs(path, prompts, outputs, tokenizer, policy, dataset, provenance="gpu-measured"):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w") as output_file:
+        for prompt_index, (prompt, output) in enumerate(zip(prompts, outputs)):
+            prompt_ids = (list(prompt) if isinstance(prompt, list)
+                          else tokenizer.encode(prompt))
+            output_file.write(json.dumps({
+                "prompt_index": prompt_index,
+                "prompt_ids": prompt_ids,
+                "output_ids": output["token_ids"],
+                "text": output["text"],
+                "policy": policy,
+                "dataset": dataset,
+                "result_provenance": provenance,
+            }) + "\n")
+
+
+def dump_summary(
+    path, args, run_name, total_time, total_tokens, throughput, metrics,
+    num_prompts, temperature,
+):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    summary = {
+        "schema_version": 1,
+        "result_provenance": "gpu-measured",
+        "run_name": run_name,
+        "dataset": dataset_label(args),
+        "prompt_offset": args.prompt_offset,
+        "num_prompts": num_prompts,
+        "K": args.k,
+        "allocation_hit": args.flh,
+        "allocation_miss": args.flm,
+        "temperature": temperature,
+        "tracing_enabled": args.trace_dir is not None,
+        "metrics": {
+            "total_time_seconds": total_time,
+            "total_tokens": total_tokens,
+            "throughput_tokens_per_second": throughput,
+        },
+        "engine_metrics": metrics,
+        "positive_temperature_correctness": (
+            "not_evaluated" if temperature == 0
+            else "requires_distributional_validation"),
+    }
+    with open(path, "w") as summary_file:
+        json.dump(summary, summary_file, indent=2)
 
 
 def reset_metrics():
@@ -261,6 +362,9 @@ def main():
     args = parse_arguments()
     seed(0)
 
+    if args.trace_dir is not None and not args.strict_dataset:
+        raise ValueError("research tracing requires --strict_dataset")
+
     if args.example and args.numseqs > 8:
         print("Warning: --example mode supports up to 8 sequences, reducing numseqs from {} to 8".format(args.numseqs))
         args.numseqs = 8
@@ -280,6 +384,7 @@ def main():
         ignore_eos=True,
         max_new_tokens=args.output_len,
     ) for _ in range(num_reqs)]
+    request_metadata = build_request_metadata(args, num_reqs) if args.trace_dir else None
 
     if prompts:
         for i, prompt in enumerate(prompts):
@@ -346,10 +451,27 @@ def main():
             print(f"SWEEP [{si+1}/{len(sweep_configs)}] temp={temp} b={b}")
             print(f"{'='*60}")
 
-            outputs, total_time, metrics = run_benchmark(args, llm, prompts, cur_sampling_params)
+            outputs, total_time, metrics = run_benchmark(
+                args, llm, prompts, cur_sampling_params, request_metadata)
 
             total_tokens = sum(sp.max_new_tokens for sp in cur_sampling_params)
             throughput = total_tokens / total_time
+
+            if args.dump_outputs:
+                output_path = output_path_for_sweep(
+                    args.dump_outputs, si, len(sweep_configs))
+                dump_outputs(
+                    output_path, prompts, outputs, llm.tokenizer, cur_run_name,
+                    dataset_label(args))
+                print(f"Wrote output JSONL: {output_path}", flush=True)
+
+            if args.dump_summary:
+                summary_path = output_path_for_sweep(
+                    args.dump_summary, si, len(sweep_configs))
+                dump_summary(
+                    summary_path, args, cur_run_name, total_time, total_tokens,
+                    throughput, metrics, num_reqs, temp)
+                print(f"Wrote summary JSON: {summary_path}", flush=True)
 
             mode = "Eager" if args.eager else "CUDA Graphs"
             spec_mode = f" + Speculative(k={args.k})" if args.spec else ""

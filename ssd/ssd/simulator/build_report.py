@@ -77,8 +77,8 @@ tab([
     ['Conditional probability model','contextual_allocation.py: p, q, sampled draft path, normalized residual, bonus, ranking'],
     ['Discrete optimization','Exact prefix DP; uniform; measured-weight geometric; constant-a geometric'],
     ['Context diagnostics','Draft entropy bucket allocator; inaccessible target-informed oracle upper bounds'],
-    ['Trace adapter','trace_replay.py reads per-round JSONL and splits by request ID'],
-    ['Tests','21 CPU pytest tests passed in this runtime; see test_*.py'],
+    ['Trace adapter','trace_replay.py aligns versioned events and group-splits by prompt hash'],
+    ['Tests','CPU pytest coverage is provided in test_*.py; run it in the current environment before citing a count'],
 ])
 para('Validation includes Theorem-19-inspired residual examples, probability normalization, DP agreement with exhaustive search, Monte Carlo checks, deterministic seeds, and held-out request splitting in the trace adapter. None of these tests establishes real GPU exactness.')
 sec('4. Experimental design')
@@ -92,9 +92,11 @@ for name,key in policies:
     vv=[r['policy_means'][key] for r in data]
     rows.append([name,f'{np.mean(vv)*100:.2f}%',f'{min(vv)*100:.2f} - {max(vv)*100:.2f}%'])
 tab(rows,[2.55*inch,1.25*inch,2.1*inch])
-para('In these synthetic contexts, empirical prefix DP is +9.24 percentage points above geometric allocation with measured w, averaged across the three runs. The draft-entropy bucket strategy is diagnostic only: it conditions the allocation on a draft-observable feature, but variable layouts are not supported by the current SSD GPU path.')
+empirical_delta=100*(np.mean([r['policy_means']['empirical_prefix_dp'] for r in data])-np.mean([r['policy_means']['geometric_measured_w'] for r in data]))
+para(f'In these synthetic contexts, empirical prefix DP is {empirical_delta:+.2f} percentage points above geometric allocation with measured w, averaged across the loaded runs. The draft-entropy bucket strategy is diagnostic only: it conditions the allocation on a draft-observable feature, but variable layouts are not supported by the current SSD GPU path.')
 figure('figure1_policies.png','Fig. 1. Held-out conditional cache coverage by allocation. Every percentage in this figure is simulated, not measured Qwen or GPU throughput.',w=6.4)
-para('The learned static allocations are concentrated at k=0 and k=K (seed 20: [13,0,0,0,0,0,0,11]; seeds 21 and 22: [12,0,0,0,0,0,0,12]). This is a property of the synthetic generator, not a recommendation to use that fan-out on real workloads. In the colleague\'s GPU study, the different static DP list [6,5,3,3,2,2,1,2] performed best among the 24-slot lists tested.')
+allocation_summary='; '.join(f"seed {r['seed']}: {r['allocations']['empirical_prefix_dp']}" for r in data)
+para(f'The learned static allocations are concentrated at k=0 and k=K ({allocation_summary}). This is a property of the synthetic generator, not a recommendation to use that fan-out on real workloads. In the colleague\'s GPU study, the different static DP list [6,5,3,3,2,2,1,2] performed best among the 24-slot lists tested.')
 
 story.append(PageBreak())
 sec('6. Why context matters')
@@ -104,15 +106,21 @@ figure('figure3_rank_gains.png','Fig. 3. Joint outcome probability mass indexed 
 
 story.append(PageBreak())
 sec('7. What the oracle bounds do and do not mean')
-ns=np.asarray([[r['oracle_subset_prefix_dp'],r['oracle_context_ranked'],r['oracle_context_free']] for r in data])
+corrected_oracles='oracle_fixed_F_target_selection' in data[0]
+ns=np.asarray([[
+    r.get('oracle_fixed_F_draft_ranking',r.get('oracle_subset_prefix_dp')),
+    r.get('oracle_fixed_F_target_selection',np.nan),
+    r.get('oracle_joint_target_allocation_selection',r.get('oracle_context_free')),
+] for r in data])
+target_selection_text=(f'{ns[:,1].mean()*100:.2f}%' if corrected_oracles else 'Unavailable in archived schema')
 tab([['Held-out first 64 contexts per seed','Mean expected hit'],
      ['Fixed empirical prefix DP',f'{ns[:,0].mean()*100:.2f}%'],
-     ['Context-specific ranked-prefix oracle',f'{ns[:,1].mean()*100:.2f}%'],
-     ['Context-specific arbitrary-token oracle',f'{ns[:,2].mean()*100:.2f}%']],
+     ['Fixed F, target-informed candidate selection',target_selection_text],
+     ['Joint target-informed allocation and selection',f'{ns[:,2].mean()*100:.2f}%']],
     [3.5*inch,2.0*inch])
-para('These oracles have access to future target probabilities and are <b>not deployable</b>. They are upper bounds with a different information set from a real draft-only policy. The gap between ranked-prefix and arbitrary-token oracles is a diagnostic for candidate selection, not a claim that a deployed model can attain the difference.')
+para('The latter two bounds have access to full future target distributions and are <b>not deployable</b>. They never select using the realized recovery token. Holding F fixed isolates target-informed candidate selection; jointly changing F and candidates gives the broader target-informed bound.')
 sec('8. Trace collection contract for the real SSD engine')
-para('The next meaningful extension requires instrumenting the existing engine to store the recovered outcome (k,t*) and the entire q-ranked recovery candidate list for the realized k <b>as it was known before verification</b>. Every record must have a stable request ID, the draft policy and sampling coefficient, and enough ranked candidates to evaluate proposed F values. The accompanying trace_replay.py adapter takes such JSONL records, group-splits by request, and finds the optimal fixed allocation under the recorded rank-depth limit.')
+para('The trace contract uses separate prediction-created, cache-lookup, target-verification, and lifecycle events. Lookup events identify their prediction with explicit source verification-round and cache-epoch fields. Candidate rankings are captured before verification for every k. The adapter validates observed eligible hits under the logged allocation, reports lifecycle and missing-data exclusions, group-splits by prompt hash, and finds the optimal fixed allocation under the recorded rank-depth limit.')
 para('The reference team report says the existing lowres CPU replay uses separate recorded draft-rank traces that were not committed to the repository at the time of writing (page 7). Without those files, this study cannot claim to evaluate empirical Qwen verification outcomes.')
 sec('9. Eight-hour implementation / audit work plan')
 tab([['Time','Action and decision gate'],

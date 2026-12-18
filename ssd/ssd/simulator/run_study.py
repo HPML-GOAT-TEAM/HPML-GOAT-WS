@@ -3,7 +3,7 @@
 Synthetic probabilistic experiment, NOT a GPU benchmark and NOT an engine trace.
 
 Usage:
-    python run_study.py --out results --n-train 2400 --n-test 800 --repetitions 3
+    python run_study.py --out generated_results --n-train 2400 --n-test 800 --repetitions 3
 
 The benchmark compares equal-budget fixed allocations and diagnostic, inaccessible
 oracles. The verification outcomes are sampled independently of F at fixed p,q,x.
@@ -20,7 +20,7 @@ import numpy as np
 from contextual_allocation import (
     make_synthetic_contexts, sample_observations, empirical_rank_gains,
     average_rank_gains, mean_weights, score, exact_prefix_dp,
-    uniform_allocation, geometric_allocation, perfect_context_oracle,
+    uniform_allocation, geometric_allocation, target_informed_oracles,
     fit_entropy_buckets, bucket_score,
 )
 
@@ -85,14 +85,34 @@ def study_one(seed,K,V,M,n_train,n_test,n_sample_oracle=100):
     bucket_values=np.asarray([score(c.rank_gains(),bucket_fs[int(c.draft_entropy()>threshold)]) for c in heldout])
     results['entropy_bucket_dp_diagnostic']=bucket_values
     oracle_contexts=heldout[:min(len(heldout),n_sample_oracle)]
-    oracle_ranked,oracle_free = perfect_context_oracle(oracle_contexts,M)
-    # Oracle comparison for the SAME subset avoids a denominator mismatch.
-    oracle_reference=float(context_coverage(oracle_contexts,policies['empirical_prefix_dp']).mean())
+    oracle_fixed,oracle_selected,oracle_joint = target_informed_oracles(
+        oracle_contexts, policies['empirical_prefix_dp'])
+    policy_means={name:float(values.mean()) for name,values in results.items()}
+    policy_records=[dict(
+        record_kind='policy', policy=name, hit_probability=value,
+        allocation=([int(x) for x in policies[name]] if name in policies else None),
+        result_provenance='synthetic',
+    ) for name,value in policy_means.items()]
+    oracle_records=[
+        dict(record_kind='oracle_bound',oracle='fixed_F_draft_ranking',
+             hit_probability=oracle_fixed,result_provenance='synthetic',
+             oracle_provenance='fixed_F_draft_ranking',target_informed=False),
+        dict(record_kind='oracle_bound',oracle='fixed_F_target_selection',
+             hit_probability=oracle_selected,result_provenance='synthetic',
+             oracle_provenance='target_informed_candidate_selection_F_held_fixed',
+             target_informed=True),
+        dict(record_kind='oracle_bound',oracle='joint_target_allocation_selection',
+             hit_probability=oracle_joint,result_provenance='synthetic',
+             oracle_provenance='joint_target_informed_allocation_and_selection',
+             target_informed=True),
+    ]
     pairs={}
     for a,b in [('empirical_prefix_dp','geometric_constant_a'),('empirical_prefix_dp','geometric_measured_w'),('empirical_prefix_dp','uniform'),('entropy_bucket_dp_diagnostic','empirical_prefix_dp')]:
         d,lo,hi=paired_ci(results[a],results[b]);pairs[a+'-minus-'+b]={'mean':d,'lower':lo,'upper':hi}
     return dict(seed=seed,K=K,V=V,M=M,n_train=n_train,n_test=n_test,
-        policy_means={k:float(a.mean()) for k,a in results.items()},
+        result_provenance='synthetic',
+        policy_means=policy_means,
+        policy_records=policy_records,
         allocations={k:[int(x) for x in v] for k,v in policies.items()},
         train_weights=[float(x) for x in model['w']],
         geometric_model_weights=[float(x) for x in capped_geometric_weights(K,model['a'])],
@@ -103,9 +123,10 @@ def study_one(seed,K,V,M,n_train,n_test,n_sample_oracle=100):
         bucket_allocations=[[int(x) for x in ff] for ff in bucket_fs],
         paired_95ci=pairs,
         oracle_subset_n=len(oracle_contexts),
-        oracle_subset_prefix_dp=oracle_reference,
-        oracle_context_ranked=oracle_ranked,
-        oracle_context_free=oracle_free,
+        oracle_fixed_F_draft_ranking=oracle_fixed,
+        oracle_fixed_F_target_selection=oracle_selected,
+        oracle_joint_target_allocation_selection=oracle_joint,
+        oracle_records=oracle_records,
     )
 
 
@@ -113,19 +134,36 @@ def save_study(out: Path, rows):
     out.mkdir(parents=True,exist_ok=True)
     (out/'study_results.json').write_text(json.dumps(rows,indent=2))
     with (out/'policy_results.csv').open('w',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=['seed','policy','hit_probability','allocation','K','V','M','n_train','n_test'])
+        w=csv.DictWriter(f,fieldnames=['seed','record_kind','policy','hit_probability',
+                                      'allocation','result_provenance','K','V','M',
+                                      'n_train','n_test'])
         w.writeheader()
         for r in rows:
-            for name,val in r['policy_means'].items():
-                w.writerow(dict(seed=r['seed'],policy=name,hit_probability=f'{val:.10f}',
-                                allocation=json.dumps(r['allocations'].get(name,'')),
+            for record in r['policy_records']:
+                w.writerow(dict(seed=r['seed'],record_kind=record['record_kind'],
+                                policy=record['policy'],
+                                hit_probability=f'{record["hit_probability"]:.10f}',
+                                allocation=json.dumps(record['allocation']),
+                                result_provenance=record['result_provenance'],
                                 K=r['K'],V=r['V'],M=r['M'],n_train=r['n_train'],n_test=r['n_test']))
+    with (out/'oracle_results.csv').open('w',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=['seed','record_kind','oracle','hit_probability',
+                                      'result_provenance','oracle_provenance',
+                                      'target_informed','oracle_subset_n','K','V','M'])
+        w.writeheader()
+        for r in rows:
+            for record in r['oracle_records']:
+                w.writerow(dict(seed=r['seed'],oracle_subset_n=r['oracle_subset_n'],
+                                K=r['K'],V=r['V'],M=r['M'],**record))
     with (out/'delta_results.csv').open('w',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=['seed','contrast','mean','lower_95','upper_95'])
+        w=csv.DictWriter(f,fieldnames=['seed','contrast','mean','lower_95','upper_95',
+                                      'result_provenance'])
         w.writeheader()
         for r in rows:
             for name,data in r['paired_95ci'].items():
-                w.writerow(dict(seed=r['seed'],contrast=name,mean=data['mean'],lower_95=data['lower'],upper_95=data['upper']))
+                w.writerow(dict(seed=r['seed'],contrast=name,mean=data['mean'],
+                                lower_95=data['lower'],upper_95=data['upper'],
+                                result_provenance='synthetic'))
     generate_figures(out,rows)
 
 
@@ -182,7 +220,7 @@ def generate_figures(out, rows):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--out',type=Path,default=Path('results'))
+    p.add_argument('--out',type=Path,default=Path('generated_results'))
     p.add_argument('--K',type=int,default=7)
     p.add_argument('--V',type=int,default=32)
     p.add_argument('--M',type=int,default=24)

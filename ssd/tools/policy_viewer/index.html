@@ -2,67 +2,162 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SSD — Policy comparison</title>
+<title>SSD - Policy comparison</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;background:#0c1220;color:#e7eaf0}
-*{box-sizing:border-box}body{max-width:1320px;margin:0 auto;padding:32px 22px 80px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{max-width:1320px;margin:0 auto;padding:32px 22px 80px;overflow-x:hidden}
 h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:0 0 14px}.sub{color:#9faac0;margin:0 0 25px;font-size:14px;line-height:1.6}
-.card{border:1px solid #293245;border-radius:13px;background:#121a2b;padding:19px;margin-bottom:18px}
+.card{min-width:0;border:1px solid #293245;border-radius:13px;background:#121a2b;padding:19px;margin-bottom:18px}
 .bar,.two,.stats{display:grid;gap:16px;grid-template-columns:1fr 1fr}.stats{grid-template-columns:repeat(4,1fr);margin-bottom:18px}
-label{display:block;font-size:13px;font-weight:600;color:#b5bfce;margin:0 0 8px}input[type=file],select{color:#e7eaf0;background:#182237;border:1px solid #3d4c65;padding:10px;width:100%;border-radius:8px}
+label{display:block;font-size:13px;font-weight:600;color:#b5bfce;margin:0 0 8px}input,select,button{font:inherit;color:#e7eaf0;background:#182237;border:1px solid #3d4c65;padding:10px;border-radius:8px}input[type=file],select{width:100%}button{cursor:pointer;padding:8px 11px}button:hover{background:#24334d}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #76bce8;outline-offset:2px}
+.source-controls{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:10px;align-items:end}.source-controls label{font-weight:500;color:#93a2b8;margin-top:8px}
 .stat{background:#121a2b;border:1px solid #293245;border-radius:10px;padding:15px}.stat strong{display:block;font-size:24px;margin:6px 0}.stat span{font-size:12px;color:#a9b6c8}
-.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.muted{color:#9faac0;font-size:12px}pre{padding:14px;background:#0b1020;border:1px solid #283149;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:80px;max-height:360px;overflow:auto;font:13px/1.6 ui-monospace,SFMono-Regular,monospace}
-.tokens{display:flex;flex-wrap:wrap;gap:4px;max-height:250px;overflow:auto;align-content:flex-start}
-.tok{font:12px ui-monospace,monospace;border-radius:5px;padding:5px 7px;background:#213247;border:1px solid #3c536e}
-.tok.same{color:#bcdbc7}.tok.diff{background:#503039;border-color:#9f5961;color:#ffc9c9}.tok.end{color:#91a3b6;background:#192338}
-.tag{padding:4px 8px;background:#203b52;color:#94d1f5;border-radius:5px;font-size:11px}
-.hint{padding:12px 15px;border-radius:9px;background:#1c2940;color:#c1d1e6;font-size:13px;line-height:1.6;margin-bottom:18px}
-#err{color:#ffb6ba;font-size:13px;margin-top:9px}details{margin-top:14px}summary{cursor:pointer;color:#b8c8db}
-@media(max-width:750px){.bar,.two{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}body{padding:18px 12px}}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.muted{color:#9faac0;font-size:12px}.hidden{display:none!important}
+pre{padding:14px;background:#0b1020;border:1px solid #283149;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-height:80px;font:13px/1.6 ui-monospace,SFMono-Regular,monospace}
+.tokens{display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start}.tok{display:inline-flex;flex-direction:column;gap:3px;min-width:58px;font:12px ui-monospace,monospace;border-radius:5px;padding:5px 7px;background:#213247;border:1px solid #3c536e}.tok .pos{font-size:9px;color:#90a1b8}.tok.same{color:#bcdbc7}.tok.diff{background:#503039;border-color:#9f5961;color:#ffc9c9}.tok.missing{color:#91a3b6;background:#192338;border-style:dashed}
+.tag,.provenance{display:inline-block;padding:4px 8px;border-radius:5px;font-size:11px;vertical-align:middle}.tag{background:#203b52;color:#94d1f5}.provenance{margin-left:5px;border:1px solid transparent}.gpu-measured{background:#153e31;border-color:#2b765a;color:#9ce2c3}.cpu-replayed{background:#26395a;border-color:#4f70a4;color:#b9d2ff}.synthetic{background:#4b3420;border-color:#8d663d;color:#ffd49e}.oracle{background:#482547;border-color:#875083;color:#f5bdf1}.unspecified,.mixed{background:#303745;border-color:#586274;color:#ccd2dc}
+.hint{padding:12px 15px;border-radius:9px;background:#1c2940;color:#c1d1e6;font-size:13px;line-height:1.6;margin-bottom:18px}.error{color:#ffb6ba;font-size:13px;margin-top:9px}details{margin-top:14px}summary{cursor:pointer;color:#b8c8db}
+.navigator{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:14px 0 18px}.navigator label{margin:0}.navigator input{width:110px;padding:8px}.navigator select{width:90px;padding:8px}.range{color:#b8c8db;font:12px ui-monospace,monospace;margin-left:auto}
+.summary-record{border-top:1px solid #293245;padding-top:14px;margin-top:14px}.summary-record:first-child{border-top:0;padding-top:0;margin-top:0}.summary-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.summary-metric{padding:9px;background:#0e1626;border-radius:7px;overflow-wrap:anywhere}.summary-metric dt{font-size:11px;color:#9faac0}.summary-metric dd{margin:3px 0 0;font-size:13px}.summary-note{white-space:pre-wrap;color:#c1cada;font-size:13px;line-height:1.5}
+@media(max-width:750px){.bar,.two{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.summary-metrics{grid-template-columns:1fr 1fr}.source-controls{grid-template-columns:1fr}body{padding:18px 12px}.range{width:100%;margin:4px 0 0}}
+@media(max-width:430px){.stats,.summary-metrics{grid-template-columns:1fr}.navigator button{flex:1 1 auto}}
 </style>
 </head>
 <body>
 <h1>SSD · Fan-out policy comparison</h1>
-<p class="sub">Read-only, local web viewer for two completed GPU runs. Load the JSONL files from <span class="mono">bench.py --dump_outputs</span>. No data is uploaded; files are read inside your browser.</p>
-<div class="hint">The viewer compares <b>generated token IDs</b>, not individual token strings (those require a tokenizer). Matching outputs are a diagnostic, not a proof of sampling correctness. Decode rounds and cache events can differ even when the final tokens match.</div>
+<p class="sub">Read-only, local web viewer for paired completed runs. Load JSONL output files produced from the same prompts. No data is uploaded; files are read inside your browser.</p>
+<div class="hint">The viewer compares <b>generated token IDs</b>, not individual token strings. Provenance describes how a result was obtained: GPU-measured, CPU-replayed, synthetic, or oracle. Matching output is a diagnostic, not proof of sampling correctness.</div>
 <div class="card">
-  <h2>Load paired GPU outputs</h2>
+  <h2>Load paired outputs</h2>
   <div class="bar">
-    <div><label for="left">Reference: Saguaro / geometric / uniform JSONL</label><input type="file" id="left" accept=".jsonl,.txt,.json"></div>
-    <div><label for="right">Our empirical DP JSONL</label><input type="file" id="right" accept=".jsonl,.txt,.json"></div>
+    <div>
+      <label for="left">Reference JSONL</label>
+      <input type="file" id="left" accept=".jsonl,.txt,.json">
+      <div class="source-controls"><span></span><div><label for="provenanceLeft">Provenance override</label><select id="provenanceLeft" class="provenance-select"></select></div></div>
+    </div>
+    <div>
+      <label for="right">Comparison JSONL</label>
+      <input type="file" id="right" accept=".jsonl,.txt,.json">
+      <div class="source-controls"><span></span><div><label for="provenanceRight">Provenance override</label><select id="provenanceRight" class="provenance-select"></select></div></div>
+    </div>
   </div>
-  <div id="err"></div>
+  <div id="err" class="error" role="alert"></div>
 </div>
+<div class="card">
+  <h2>Optional structured summary</h2>
+  <p class="sub">Load a JSON object, JSON array, or JSONL records containing metrics and provenance. This is displayed separately and does not replace paired output comparison.</p>
+  <input type="file" id="summaryFile" accept=".json,.jsonl,.txt">
+  <div id="summaryErr" class="error" role="alert"></div>
+</div>
+<section id="summaryResults" class="card" hidden aria-live="polite"><h2>Structured summary</h2><div id="summaryBody"></div></section>
 <div id="results" hidden>
   <div class="stats">
-    <div class="stat"><span>Matched prompts</span><strong id="matched">—</strong></div>
-    <div class="stat"><span>Identical output sequences</span><strong id="identical">—</strong></div>
-    <div class="stat"><span>Mean common token prefix</span><strong id="prefix">—</strong></div>
-    <div class="stat"><span>Mean first mismatch position</span><strong id="mismatch">—</strong></div>
+    <div class="stat"><span>Matched prompts</span><strong id="matched">-</strong></div>
+    <div class="stat"><span>Identical output sequences</span><strong id="identical">-</strong></div>
+    <div class="stat"><span>Mean common token prefix</span><strong id="prefix">-</strong></div>
+    <div class="stat"><span>Mean first mismatch position</span><strong id="mismatch">-</strong></div>
   </div>
   <div class="card"><label for="prompt">Choose a prompt</label><select id="prompt"></select><div class="muted" id="promptInfo" style="margin-top:10px"></div></div>
-  <div class="two">
-    <section class="card"><h2>Reference <span class="tag" id="labelLeft">reference</span></h2><div class="muted" id="metaLeft"></div><h2 style="margin-top:20px">Generated text</h2><pre id="textLeft"></pre><h2>Generated token IDs</h2><div class="tokens" id="tokensLeft"></div></section>
-    <section class="card"><h2>Our strategy <span class="tag" id="labelRight">ours</span></h2><div class="muted" id="metaRight"></div><h2 style="margin-top:20px">Generated text</h2><pre id="textRight"></pre><h2>Generated token IDs</h2><div class="tokens" id="tokensRight"></div></section>
+  <div class="card">
+    <h2>Token window</h2>
+    <div class="navigator">
+      <button type="button" id="previousWindow">Previous window</button><button type="button" id="nextWindow">Next window</button>
+      <button type="button" id="firstMismatch">First mismatch</button><button type="button" id="nextMismatch">Next mismatch</button>
+      <label for="jumpPosition">Position<input type="number" id="jumpPosition" min="0" step="1" inputmode="numeric"></label><button type="button" id="jump">Jump</button>
+      <label for="windowSize">Window<select id="windowSize"><option>64</option><option selected>128</option><option>256</option><option>512</option></select></label>
+      <span class="range" id="windowRange"></span>
+    </div>
+    <div class="muted">Positions are zero-based. Both sides use the same window; absent tokens are shown explicitly.</div>
   </div>
-  <div class="card"><h2>Round-level trace (next instrumentation step)</h2><p class="sub">These JSONL output files contain the final tokens. To explain <i>why</i> a cache hit occurred, separately record each round's accepted prefix <span class="mono">k</span>, recovery token <span class="mono">t*</span>, prepared candidate IDs, and cache hit/miss. We will add that trace to the engine after validating the fixed allocation swap.</p></div>
+  <div class="two">
+    <section class="card"><h2>Reference <span class="tag" id="labelLeft">reference</span><span class="provenance unspecified" id="badgeLeft">unspecified</span></h2><div class="muted" id="metaLeft"></div><h2 style="margin-top:20px">Generated text</h2><pre id="textLeft"></pre><h2>Generated token IDs</h2><div class="tokens" id="tokensLeft"></div></section>
+    <section class="card"><h2>Comparison <span class="tag" id="labelRight">comparison</span><span class="provenance unspecified" id="badgeRight">unspecified</span></h2><div class="muted" id="metaRight"></div><h2 style="margin-top:20px">Generated text</h2><pre id="textRight"></pre><h2>Generated token IDs</h2><div class="tokens" id="tokensRight"></div></section>
+  </div>
+  <div class="card"><h2>Interpretation boundary</h2><p class="sub">Final-output files do not explain why a cache hit occurred. Round-level claims require separately recorded pre-verification candidate rankings, accepted prefix <span class="mono">k</span>, recovery token <span class="mono">t*</span>, and hit/miss state. Oracle results must remain labeled oracle and must not be presented as implementable throughput.</p></div>
 </div>
 <script>
-const state={left:[],right:[],pairs:[]};
-function outputIds(r){let xs=r.output_ids??r.token_ids??r.output?.token_ids;return Array.isArray(xs)?xs.map(Number):null}
-function identity(r,i){if(Array.isArray(r.prompt_ids))return 'tokens:'+JSON.stringify(r.prompt_ids);if(typeof r.prompt_id==='string')return 'id:'+r.prompt_id;return 'position:'+String(r.prompt_index??i)}
-function parse(text){let rows=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((line,i)=>{try{return JSON.parse(line)}catch(e){throw Error(`Invalid JSONL at line ${i+1}: ${e.message}`)}});if(!rows.length)throw Error('Empty file');rows.forEach((r,i)=>{if(!outputIds(r))throw Error(`Row ${i+1} lacks output_ids/token_ids array`)});return rows}
+'use strict';
+const state={left:[],right:[],pairs:[],pairIndex:0,windowStart:0,windowSize:128,mismatchCursor:-1};
+const provenanceKinds=['gpu-measured','cpu-replayed','synthetic','oracle'];
+const provenanceLabels={'gpu-measured':'GPU-measured','cpu-replayed':'CPU-replayed',synthetic:'Synthetic',oracle:'Oracle',unspecified:'Unspecified',mixed:'Mixed'};
+const byId=id=>document.getElementById(id);
+
+for(const select of document.querySelectorAll('.provenance-select')){
+  for(const [value,label] of [['auto','From file'],...provenanceKinds.map(x=>[x,provenanceLabels[x]])]){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)}
+}
+
+function tokenIds(values){return Array.isArray(values)&&values.every(value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0)?values:null}
+function outputIds(row){return tokenIds(row.output_ids??row.token_ids??row.output?.token_ids)}
+function identity(row){const promptIds=tokenIds(row.prompt_ids);if(promptIds)return 'tokens:'+JSON.stringify(promptIds);if(typeof row.prompt_id==='string')return 'id:string:'+JSON.stringify(row.prompt_id);if(typeof row.prompt_id==='number'&&Number.isSafeInteger(row.prompt_id)&&row.prompt_id>=0)return 'id:number:'+row.prompt_id;return null}
+function parseRecords(text,label){
+  const source=text.trim();if(!source)throw Error(`${label} is empty`);let rows;
+  try{const parsed=JSON.parse(source);rows=Array.isArray(parsed)?parsed:[parsed]}catch(_){rows=source.split(/\r?\n/).filter(x=>x.trim()).map((line,index)=>{try{return JSON.parse(line)}catch(error){throw Error(`Invalid ${label} at line ${index+1}: ${error.message}`)}})}
+  if(!rows.length)throw Error(`${label} is empty`);if(rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error(`${label} must contain JSON objects`);return rows
+}
+function parseOutputs(text,label){const rows=parseRecords(text,label);const seen=new Set();rows.forEach((row,index)=>{const ids=outputIds(row);if(!ids)throw Error(`${label} row ${index+1} lacks a valid output_ids/token_ids integer array`);const key=identity(row);if(!key)throw Error(`${label} row ${index+1} lacks prompt_ids or prompt_id; positional matching is intentionally disabled`);if(seen.has(key))throw Error(`${label} contains duplicate prompt identity ${key}`);seen.add(key)});return rows}
 function commonPrefix(a,b){let n=0;while(n<Math.min(a.length,b.length)&&a[n]===b[n])n++;return n}
-function avg(x){return x.length?x.reduce((a,b)=>a+b,0)/x.length:0}
-function render(){const lmap=new Map(state.left.map((r,i)=>[identity(r,i),r]));const rmap=new Map(state.right.map((r,i)=>[identity(r,i),r]));state.pairs=Array.from(lmap).filter(([k])=>rmap.has(k)).map(([id,l])=>({id,l,r:rmap.get(id)}));if(!state.pairs.length)throw Error('No matched prompts. Ensure both files were produced from the same input prompts in the same order.');
-const p=state.pairs;const both=p.map(x=>[outputIds(x.l),outputIds(x.r)]);const nident=both.filter(([a,b])=>a.length===b.length&&commonPrefix(a,b)===a.length).length;const prefix=both.map(([a,b])=>commonPrefix(a,b));const mismatch=both.map(([a,b])=>{let z=commonPrefix(a,b);return z===Math.max(a.length,b.length)?null:z});
-document.getElementById('matched').textContent=p.length;document.getElementById('identical').textContent=`${nident} / ${p.length}`;document.getElementById('prefix').textContent=avg(prefix).toFixed(1);document.getElementById('mismatch').textContent=mismatch.every(x=>x===null)?'none':avg(mismatch.filter(x=>x!==null)).toFixed(1);
-const sel=document.getElementById('prompt');sel.replaceChildren();p.forEach((x,i)=>{let o=document.createElement('option');o.value=String(i);o.textContent=`Prompt ${i+1} · ${outputIds(x.l).length} vs ${outputIds(x.r).length} tokens`;sel.append(o)});sel.onchange=()=>selectPair(Number(sel.value));document.getElementById('results').hidden=false;selectPair(0)}
-function showTokens(target,arr,other){target.replaceChildren();const cap=256;for(let i=0;i<Math.min(cap,arr.length);i++){const el=document.createElement('span');el.className='tok '+(arr[i]===other[i]?'same':'diff');el.textContent=String(arr[i]);el.title=`position ${i}, token ID ${arr[i]}`;target.append(el)}if(arr.length>cap){let more=document.createElement('span');more.className='tok end';more.textContent=`+${arr.length-cap} tokens (hidden)`;target.append(more)}}
-function selectPair(i){const x=state.pairs[i];const a=outputIds(x.l),b=outputIds(x.r),cp=commonPrefix(a,b);document.getElementById('promptInfo').textContent=`Common prefix ${cp} tokens · First differing index ${cp<Math.max(a.length,b.length)?cp:'none'} · ${x.id.startsWith('tokens:')?'Matched by exact prompt token IDs':'Matched by prompt position/ID'}`;
-for(const [side,row,arr,oth] of [['Left',x.l,a,b],['Right',x.r,b,a]]){document.getElementById('text'+side).textContent=String(row.text??row.output?.text??'(no decoded text saved)');document.getElementById('label'+side).textContent=row.policy??row.run_name??(side==='Left'?'reference':'ours');document.getElementById('meta'+side).textContent=`${arr.length} tokens · ${row.dataset??'dataset unspecified'}`;showTokens(document.getElementById('tokens'+side),arr,oth)}}
-async function update(){const lf=document.getElementById('left').files[0],rf=document.getElementById('right').files[0];if(!lf||!rf)return;document.getElementById('err').textContent='';try{const [l,r]=await Promise.all([lf.text(),rf.text()]);state.left=parse(l);state.right=parse(r);render()}catch(e){document.getElementById('results').hidden=true;document.getElementById('err').textContent=e.message}}
-document.getElementById('left').onchange=update;document.getElementById('right').onchange=update;
+function average(values){return values.length?values.reduce((a,b)=>a+b,0)/values.length:0}
+function normalizeProvenance(value){
+  if(value&&typeof value==='object')value=value.kind??value.type??value.source;
+  if(typeof value!=='string')return 'unspecified';const key=value.trim().toLowerCase().replace(/[ _]+/g,'-');
+  const aliases={gpu:'gpu-measured',measured:'gpu-measured','gpu-run':'gpu-measured',cpu:'cpu-replayed',replay:'cpu-replayed','cpu-replay':'cpu-replayed',simulated:'synthetic'};
+  const normalized=aliases[key]??key;return provenanceKinds.includes(normalized)?normalized:'unspecified'
+}
+function rowProvenance(row,side){const override=byId('provenance'+side).value;if(override!=='auto')return override;return normalizeProvenance(row.result_provenance??row.provenance??row.metadata?.result_provenance??row.run_metadata?.result_provenance)}
+function setBadge(id,kind){const badge=byId(id);badge.className=`provenance ${kind}`;badge.textContent=provenanceLabels[kind]??kind}
+function fileProvenance(rows,side){const kinds=new Set(rows.map(row=>rowProvenance(row,side)));return kinds.size===1?[...kinds][0]:'mixed'}
+
+function render(){
+  const leftMap=new Map(state.left.map(row=>[identity(row),row]));const rightMap=new Map(state.right.map(row=>[identity(row),row]));
+  if(leftMap.size!==rightMap.size||Array.from(leftMap.keys()).some(key=>!rightMap.has(key)))throw Error('Prompt identity sets differ. Measured comparisons require exactly the same prompts.');
+  state.pairs=Array.from(leftMap).map(([id,left])=>({id,left,right:rightMap.get(id)}));
+  const outputs=state.pairs.map(pair=>[outputIds(pair.left),outputIds(pair.right)]);const prefixes=outputs.map(([a,b])=>commonPrefix(a,b));const identical=outputs.filter(([a,b])=>a.length===b.length&&commonPrefix(a,b)===a.length).length;
+  const mismatches=outputs.map(([a,b])=>{const prefix=commonPrefix(a,b);return prefix===Math.max(a.length,b.length)?null:prefix}).filter(value=>value!==null);
+  byId('matched').textContent=state.pairs.length;byId('identical').textContent=`${identical} / ${state.pairs.length}`;byId('prefix').textContent=average(prefixes).toFixed(1);byId('mismatch').textContent=mismatches.length?average(mismatches).toFixed(1):'none';
+  const select=byId('prompt');select.replaceChildren();state.pairs.forEach((pair,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=`Prompt ${index+1} · ${outputIds(pair.left).length} vs ${outputIds(pair.right).length} tokens`;select.append(option)});
+  setBadge('badgeLeft',fileProvenance(state.left,'Left'));setBadge('badgeRight',fileProvenance(state.right,'Right'));byId('results').hidden=false;selectPair(0)
+}
+function findMismatch(a,b,start){for(let index=Math.max(0,start);index<Math.max(a.length,b.length);index++)if(a[index]!==b[index])return index;return -1}
+function currentOutputs(){const pair=state.pairs[state.pairIndex];return [outputIds(pair.left),outputIds(pair.right)]}
+function clampWindow(position){const [a,b]=currentOutputs();const max=Math.max(a.length,b.length);return Math.max(0,Math.min(Math.max(0,max-1),position))}
+function showTokenWindow(target,values,other){
+  target.replaceChildren();const max=Math.max(values.length,other.length);const end=Math.min(max,state.windowStart+state.windowSize);
+  for(let index=state.windowStart;index<end;index++){const token=document.createElement('span');const missing=index>=values.length;token.className='tok '+(missing?'missing':values[index]===other[index]?'same':'diff');const position=document.createElement('span');position.className='pos';position.textContent=`#${index}`;const value=document.createElement('span');value.textContent=missing?'∅':String(values[index]);token.append(position,value);token.title=missing?`position ${index}, no token`:`position ${index}, token ID ${values[index]}`;target.append(token)}
+  if(!max){const empty=document.createElement('span');empty.className='muted';empty.textContent='Empty output sequence';target.append(empty)}
+}
+function renderWindow(){
+  if(!state.pairs.length)return;const [left,right]=currentOutputs();const max=Math.max(left.length,right.length);state.windowStart=clampWindow(state.windowStart);showTokenWindow(byId('tokensLeft'),left,right);showTokenWindow(byId('tokensRight'),right,left);
+  const end=Math.min(max,state.windowStart+state.windowSize);byId('windowRange').textContent=max?`positions ${state.windowStart}-${end-1} of ${max}`:'no tokens';byId('previousWindow').disabled=state.windowStart===0;byId('nextWindow').disabled=end>=max
+}
+function selectPair(index){
+  state.pairIndex=index;state.windowStart=0;state.mismatchCursor=-1;const pair=state.pairs[index];const left=outputIds(pair.left),right=outputIds(pair.right),prefix=commonPrefix(left,right);const mismatch=prefix<Math.max(left.length,right.length)?prefix:'none';
+  byId('promptInfo').textContent=`Common prefix ${prefix} tokens · First differing index ${mismatch} · ${pair.id.startsWith('tokens:')?'Matched by exact prompt token IDs':'Matched by prompt position/ID'}`;
+  for(const [side,row,values] of [['Left',pair.left,left],['Right',pair.right,right]]){byId('text'+side).textContent=String(row.text??row.output?.text??'(no decoded text saved)');byId('label'+side).textContent=String(row.policy??row.run_name??(side==='Left'?'reference':'comparison'));byId('meta'+side).textContent=`${values.length} tokens · ${row.dataset??row.run_metadata?.dataset??'dataset unspecified'}`;setBadge('badge'+side,rowProvenance(row,side))}
+  renderWindow()
+}
+function jumpTo(position,preserveMismatch=false){state.windowStart=clampWindow(position);if(!preserveMismatch)state.mismatchCursor=state.windowStart-1;renderWindow();byId('tokensLeft').scrollIntoView({block:'nearest'})}
+function goToMismatch(from){const [left,right]=currentOutputs();const found=findMismatch(left,right,from);if(found<0){byId('promptInfo').textContent+=' · No later mismatch';return}state.mismatchCursor=found;byId('jumpPosition').value=String(found);jumpTo(found,true)}
+
+function primitiveMetrics(record){
+  const ignored=new Set(['title','name','policy','notes','note','description','provenance','result_provenance','metrics','runs','records','outputs']);const source=record.metrics&&typeof record.metrics==='object'&&!Array.isArray(record.metrics)?record.metrics:record;
+  return Object.entries(source).filter(([key,value])=>!ignored.has(key)&&(value===null||['string','number','boolean'].includes(typeof value)))
+}
+function renderSummaryRecord(record,index){
+  const section=document.createElement('section');section.className='summary-record';const heading=document.createElement('h2');heading.textContent=String(record.title??record.name??record.policy??`Record ${index+1}`);const provenance=normalizeProvenance(record.result_provenance??record.provenance);const badge=document.createElement('span');badge.className=`provenance ${provenance}`;badge.textContent=provenanceLabels[provenance];heading.append(' ',badge);section.append(heading);
+  const metrics=primitiveMetrics(record);if(metrics.length){const list=document.createElement('dl');list.className='summary-metrics';for(const [key,value] of metrics){const item=document.createElement('div');item.className='summary-metric';const term=document.createElement('dt');term.textContent=key.replaceAll('_',' ');const detail=document.createElement('dd');detail.textContent=value===null?'null':String(value);item.append(term,detail);list.append(item)}section.append(list)}
+  const note=record.notes??record.note??record.description;if(note!==undefined){const paragraph=document.createElement('p');paragraph.className='summary-note';paragraph.textContent=Array.isArray(note)?note.join('\n'):String(note);section.append(paragraph)}return section
+}
+function renderSummary(records){const expanded=[];for(const record of records){expanded.push(record);if(Array.isArray(record.runs))expanded.push(...record.runs);if(Array.isArray(record.records))expanded.push(...record.records)}const body=byId('summaryBody');body.replaceChildren(...expanded.map(renderSummaryRecord));byId('summaryResults').hidden=false}
+
+async function updateOutputs(){const leftFile=byId('left').files[0],rightFile=byId('right').files[0];if(!leftFile||!rightFile)return;byId('err').textContent='';try{const [left,right]=await Promise.all([leftFile.text(),rightFile.text()]);state.left=parseOutputs(left,'reference output');state.right=parseOutputs(right,'comparison output');render()}catch(error){byId('results').hidden=true;byId('err').textContent=error.message}}
+async function updateSummary(){const file=byId('summaryFile').files[0];if(!file)return;byId('summaryErr').textContent='';try{renderSummary(parseRecords(await file.text(),'structured summary'))}catch(error){byId('summaryResults').hidden=true;byId('summaryErr').textContent=error.message}}
+
+byId('left').addEventListener('change',updateOutputs);byId('right').addEventListener('change',updateOutputs);byId('summaryFile').addEventListener('change',updateSummary);byId('prompt').addEventListener('change',event=>selectPair(Number(event.target.value)));
+byId('provenanceLeft').addEventListener('change',()=>state.pairs.length&&render());byId('provenanceRight').addEventListener('change',()=>state.pairs.length&&render());
+byId('previousWindow').addEventListener('click',()=>jumpTo(state.windowStart-state.windowSize));byId('nextWindow').addEventListener('click',()=>jumpTo(state.windowStart+state.windowSize));
+byId('firstMismatch').addEventListener('click',()=>goToMismatch(0));byId('nextMismatch').addEventListener('click',()=>goToMismatch(state.mismatchCursor>=0?state.mismatchCursor+1:state.windowStart));
+byId('jump').addEventListener('click',()=>{const value=Number(byId('jumpPosition').value);if(Number.isInteger(value)&&value>=0)jumpTo(value)});byId('jumpPosition').addEventListener('keydown',event=>{if(event.key==='Enter')byId('jump').click()});
+byId('windowSize').addEventListener('change',event=>{state.windowSize=Number(event.target.value);renderWindow()});
 </script>
 </body>
 </html>

@@ -19,6 +19,11 @@ import csv
 
 import numpy as np
 
+try:
+    from .prefix_dp import exact_budget_prefix_dp
+except ImportError:  # Direct script execution from this directory.
+    from prefix_dp import exact_budget_prefix_dp
+
 
 @dataclass
 class OutcomeModel:
@@ -110,27 +115,12 @@ def exact_dp(model: OutcomeModel, M: int) -> tuple[np.ndarray, float]:
     """
     _check_budget(model, M)
     N = model.K + 1
-    dp = np.full((N + 1, M + 1), -np.inf, dtype=np.float64)
-    back = np.full((N + 1, M + 1), -1, dtype=int)
-    dp[0, 0] = 0.0
-    for k in range(N):
-        gains = np.r_[0.0, np.cumsum(model.joint[k, list(model.ranks[k])])]
-        for m in range(M + 1):
-            for f in range(min(len(model.ranks[k]), m) + 1):
-                score = dp[k, m - f] + gains[f]
-                if score > dp[k + 1, m] + 1e-14:
-                    dp[k + 1, m] = score
-                    back[k + 1, m] = f
-    if back[N, M] < 0:
-        raise ValueError("no feasible allocation")
-    f = np.zeros(N, dtype=int)
-    remaining = M
-    for k in range(N, 0, -1):
-        f[k - 1] = back[k, remaining]
-        remaining -= f[k - 1]
-    assert remaining == 0
-    assert np.isclose(coverage(model, f), dp[N, M])
-    return f, float(dp[N, M])
+    gains = np.zeros((N, int(model.capacities.max(initial=0))), dtype=np.float64)
+    for k, rank in enumerate(model.ranks):
+        gains[k, :len(rank)] = model.joint[k, list(rank)]
+    f, value = exact_budget_prefix_dp(gains, model.capacities, M)
+    assert np.isclose(coverage(model, f), value)
+    return f, value
 
 
 def oracle(model: OutcomeModel, M: int) -> tuple[list[tuple[int, int]], float]:

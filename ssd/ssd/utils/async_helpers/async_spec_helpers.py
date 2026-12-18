@@ -23,7 +23,14 @@ def make_glue_decode_input_ids(
     
     return out 
 
-def get_forked_recovery_tokens_from_logits(config: Config, logits: torch.Tensor, cache_hits: torch.Tensor, returned_tokens: torch.Tensor, tokenizer: AutoTokenizer):
+def get_forked_recovery_tokens_from_logits(
+    config: Config,
+    logits: torch.Tensor,
+    cache_hits: torch.Tensor,
+    returned_tokens: torch.Tensor,
+    tokenizer: AutoTokenizer,
+    return_details: bool = False,
+):
     """
     logits: Float[Tensor] of shape [B, K+1, V]
     fan_out_list: list[int] of length K+1 with per-position topk, or int to use for all positions
@@ -52,7 +59,7 @@ def get_forked_recovery_tokens_from_logits(config: Config, logits: torch.Tensor,
     
     # Compute top-k once at max fanout, then mask per row/position
     k_max = max(max(fan_out_list), max(fan_out_list_miss))
-    _, topk_idx = torch.topk(logits, k_max, dim=-1)  # [B, K+1, k_max]
+    topk_values, topk_idx = torch.topk(logits, k_max, dim=-1)  # [B, K+1, k_max]
     
     # Build per-b, per-(K+1) counts depending on cache_hits
     hit_counts = torch.as_tensor(
@@ -74,7 +81,8 @@ def get_forked_recovery_tokens_from_logits(config: Config, logits: torch.Tensor,
     assert idxs_flat.shape == (B, sum(fan_out_list)), f"idxs_flat should be (B, MQ_LEN), got {idxs_flat.shape}"
 
     
-    # return idxs_flat, topk_idx
+    if return_details:
+        return idxs_flat, topk_idx, topk_values, logits
     return idxs_flat
 
  

@@ -1,4 +1,5 @@
 import os
+import uuid
 from dataclasses import dataclass
 from transformers import AutoConfig
 import torch
@@ -33,6 +34,11 @@ class Config:
     sampler_x: float | None = None 
     jit_speculate: bool = False 
 
+    # Optional research tracing. Disabled in throughput runs.
+    trace_dir: str | None = None
+    trace_rank_depth: int = 24
+    trace_run_id: str | None = None
+
     # eagle3
     use_eagle: bool = False 
     eagle_layers: list[int] | None = None   
@@ -62,13 +68,57 @@ class Config:
             self.max_model_len = min(
                 self.max_model_len, self.draft_hf_config.max_position_embeddings)
             if self.draft_async:
-                if self.fan_out_list is None: 
+                if (not isinstance(self.speculate_k, int) or
+                        isinstance(self.speculate_k, bool) or self.speculate_k < 1):
+                    raise ValueError("speculate_k must be a positive integer")
+                if (not isinstance(self.async_fan_out, int) or
+                        isinstance(self.async_fan_out, bool) or self.async_fan_out <= 0):
+                    raise ValueError("async_fan_out must be a positive integer")
+                if self.fan_out_list is None:
                     self.fan_out_list = [self.async_fan_out] * (self.speculate_k + 1)
-                    self.MQ_LEN = sum(self.fan_out_list)
                 if self.fan_out_list_miss is None:
-                    self.fan_out_list_miss = self.fan_out_list 
-                assert sum(self.fan_out_list_miss) == sum(self.fan_out_list), "ERROR in Config: fan_out_list_miss must be the same as fan_out_list"
-                
+                    self.fan_out_list_miss = list(self.fan_out_list)
+
+                vocab_size = self.draft_hf_config.vocab_size
+                self.fan_out_list = self._validate_fan_out_list(
+                    "fan_out_list", self.fan_out_list, vocab_size)
+                self.fan_out_list_miss = self._validate_fan_out_list(
+                    "fan_out_list_miss", self.fan_out_list_miss, vocab_size)
+                self.MQ_LEN = sum(self.fan_out_list)
+                expected_budget = self.async_fan_out * (self.speculate_k + 1)
+                if self.MQ_LEN != expected_budget:
+                    raise ValueError(
+                        "fan-out lists must preserve the fixed async_fan_out budget "
+                        f"({expected_budget})")
+                if sum(self.fan_out_list_miss) != self.MQ_LEN:
+                    raise ValueError(
+                        "fan_out_list_miss must have the same total budget as fan_out_list")
+
+        if self.trace_dir is not None:
+            if not isinstance(self.trace_dir, str) or not self.trace_dir.strip():
+                raise ValueError("trace_dir must be a nonempty path string")
+            if not self.speculate or not self.draft_async:
+                raise ValueError("research tracing requires async speculative decoding")
+            if (not isinstance(self.trace_rank_depth, int) or
+                    isinstance(self.trace_rank_depth, bool) or self.trace_rank_depth <= 0):
+                raise ValueError("trace_rank_depth must be a positive integer")
+            minimum_depth = max(max(self.fan_out_list), max(self.fan_out_list_miss))
+            if self.trace_rank_depth < minimum_depth:
+                raise ValueError(
+                    f"trace_rank_depth must be at least the maximum fan-out ({minimum_depth})")
+            ranking_capacity = (
+                self.draft_hf_config.vocab_size - 1
+                if self.speculate_k > 0 else self.draft_hf_config.vocab_size)
+            if self.trace_rank_depth > ranking_capacity:
+                raise ValueError(
+                    "trace_rank_depth exceeds the per-position candidate capacity "
+                    f"({ranking_capacity})")
+            if (self.trace_run_id is not None and
+                    (not isinstance(self.trace_run_id, str) or not self.trace_run_id.strip())):
+                raise ValueError("trace_run_id must be a nonempty string")
+            if self.trace_run_id is None:
+                self.trace_run_id = uuid.uuid4().hex
+
         if self.use_eagle:
             if self.eagle_layers is None:
                 L = self.hf_config.num_hidden_layers
@@ -92,3 +142,15 @@ class Config:
                     self.draft_hf_config.max_position_embeddings = target_max_pos
         
         assert self.max_num_batched_tokens >= self.max_model_len
+
+    def _validate_fan_out_list(self, name: str, values: list[int], vocab_size: int) -> list[int]:
+        if not isinstance(values, list) or len(values) != self.speculate_k + 1:
+            raise ValueError(f"{name} must contain speculate_k + 1 entries")
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in values):
+            raise ValueError(f"{name} entries must be integers")
+        if any(value < 0 for value in values):
+            raise ValueError(f"{name} entries must be nonnegative")
+        capacities = [vocab_size - 1] * self.speculate_k + [vocab_size]
+        if any(value > capacity for value, capacity in zip(values, capacities)):
+            raise ValueError(f"{name} exceeds the available candidate capacity")
+        return list(values)

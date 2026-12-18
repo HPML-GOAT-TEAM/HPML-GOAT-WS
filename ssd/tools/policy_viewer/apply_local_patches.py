@@ -1,119 +1,98 @@
-"""One-time, guarded edits for alternative-fanout-strategy (does NOT access GitHub).
+#!/usr/bin/env python3
+"""Read-only compatibility check for the policy viewer runner.
 
-Use on a clean checkout. Back up/commit your local changes before executing.
+This filename is retained so old instructions fail safely. It never patches files.
+Use --require-runner to return nonzero when paired-output prerequisites are absent.
 """
-from pathlib import Path
+
+from __future__ import annotations
+
 import argparse
+from dataclasses import dataclass
+from pathlib import Path
 
 
-def replace_once(path: Path, old: str, new: str):
-    source = path.read_text()
-    if new in source:
-        print(f"Already applied: {path}")
-        return
-    if source.count(old) != 1:
-        raise RuntimeError(f"Unexpected source for {path}; patch not applied (matches={source.count(old)})")
-    path.write_text(source.replace(old, new))
-    print(f"Updated: {path}")
+@dataclass(frozen=True)
+class Check:
+    name: str
+    passed: bool
+    detail: str
+    required: bool = True
 
 
-def patch(repo: Path):
-    cfg = repo / "ssd" / "ssd" / "config.py"
-    bench = repo / "ssd" / "bench" / "bench.py"
-    helpers = repo / "ssd" / "bench" / "bench_helpers.py"
-    replace_once(cfg,
-        """                if self.fan_out_list is None: \n                    self.fan_out_list = [self.async_fan_out] * (self.speculate_k + 1)\n                    self.MQ_LEN = sum(self.fan_out_list)\n                if self.fan_out_list_miss is None:""",
-        """                if self.fan_out_list is None: \n                    self.fan_out_list = [self.async_fan_out] * (self.speculate_k + 1)\n                assert len(self.fan_out_list) == self.speculate_k + 1\n                assert all(isinstance(x, int) and x >= 0 for x in self.fan_out_list)\n                self.MQ_LEN = sum(self.fan_out_list)\n                assert self.MQ_LEN > 0\n                if self.fan_out_list_miss is None:""")
-    # `--prompt_offset` exists in the parser on this branch but is not wired through.
-    replace_once(helpers,
-        """def load_dataset_token_ids(
-    dataset_name: str,
-    model_path: str,
-    num_prompts: int,
-    input_len: int,
-    use_chat_template: bool = False,
-)""",
-        """def load_dataset_token_ids(
-    dataset_name: str,
-    model_path: str,
-    num_prompts: int,
-    input_len: int,
-    use_chat_template: bool = False,
-    prompt_offset: int = 0,
-)""")
-    replace_once(helpers,
-        """            for _, line in enumerate(f):
-                if len(prompts) >= num_prompts:""",
-        """            for row_idx, line in enumerate(f):
-                if row_idx < prompt_offset:
-                    continue
-                if len(prompts) >= num_prompts:""")
-    replace_once(helpers,
-        """def load_all_dataset_token_ids(
-    model_path: str,
-    num_prompts_per_dataset: int,
-    input_len: int,
-    use_chat_template: bool = False,
-)""",
-        """def load_all_dataset_token_ids(
-    model_path: str,
-    num_prompts_per_dataset: int,
-    input_len: int,
-    use_chat_template: bool = False,
-    prompt_offset: int = 0,
-)""")
-    replace_once(helpers,
-        """            dataset_name, model_path, num_prompts_per_dataset, input_len,
-            use_chat_template=use_chat_template)""",
-        """            dataset_name, model_path, num_prompts_per_dataset, input_len,
-            use_chat_template=use_chat_template, prompt_offset=prompt_offset)""")
-    replace_once(helpers,
-        """        token_ids = load_all_dataset_token_ids(
-            model_path, args.numseqs, args.input_len,
-            use_chat_template=use_chat_template)""",
-        """        token_ids = load_all_dataset_token_ids(
-            model_path, args.numseqs, args.input_len,
-            use_chat_template=use_chat_template, prompt_offset=args.prompt_offset)""")
-    replace_once(helpers,
-        """    dataset_prompts = load_dataset_token_ids(
-        dataset_name, model_path, args.numseqs, args.input_len,
-        use_chat_template=use_chat_template)""",
-        """    dataset_prompts = load_dataset_token_ids(
-        dataset_name, model_path, args.numseqs, args.input_len,
-        use_chat_template=use_chat_template, prompt_offset=args.prompt_offset)""")
-    replace_once(bench,
-        '    parser.add_argument("--chat_template", action="store_true", help="Wrap dataset prompts in chat template before tokenizing")',
-        '    parser.add_argument("--chat_template", action="store_true", help="Wrap dataset prompts in chat template before tokenizing")\n    parser.add_argument("--dump_outputs", type=str, default=None, help="Write prompt/output token ids as JSONL for policy viewer")')
-    replace_once(bench,
-        '            outputs, total_time, metrics = run_benchmark(args, llm, prompts, cur_sampling_params)\n\n            total_tokens =',
-        '''            outputs, total_time, metrics = run_benchmark(args, llm, prompts, cur_sampling_params)
+def read_required(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError as error:
+        raise SystemExit(f"Not an SSD repository checkout: missing {path}") from error
 
-            if args.dump_outputs:
-                path = args.dump_outputs
-                if len(sweep_configs) > 1:
-                    root, ext = os.path.splitext(path)
-                    path = f"{root}_sweep{si}{ext or '.jsonl'}"
-                os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-                dump_tokenizer = AutoTokenizer.from_pretrained(model_path)
-                with open(path, 'w') as fh:
-                    for prompt_index, (prompt, output) in enumerate(zip(prompts, outputs)):
-                        prompt_ids = (list(prompt) if isinstance(prompt, list)
-                                      else dump_tokenizer.encode(prompt, add_special_tokens=False))
-                        fh.write(json.dumps({
-                            'prompt_index': prompt_index,
-                            'prompt_ids': prompt_ids,
-                            'output_ids': output['token_ids'],
-                            'text': output['text'],
-                            'policy': cur_run_name,
-                            'dataset': args.agent or ('all' if args.all else 'single'),
-                        }) + '\\n')
-                print(f"Wrote output JSONL: {path}", flush=True)
 
-            total_tokens =''')
+def inspect(repo: Path) -> list[Check]:
+    bench = read_required(repo / "ssd" / "bench" / "bench.py")
+    helpers = read_required(repo / "ssd" / "bench" / "bench_helpers.py")
+    model_runner = read_required(repo / "ssd" / "ssd" / "engine" / "model_runner.py")
+
+    dump_argument = "--dump_outputs" in bench
+    dump_writer = "output_ids" in bench and "dump_outputs" in bench
+    offset_signature = "prompt_offset: int" in helpers
+    offset_forwarded = (
+        "prompt_offset=args.prompt_offset" in helpers or
+        ("prompt_offset = getattr(args" in helpers and
+         "prompt_offset=prompt_offset" in helpers)
+    )
+    allocation_length = "len(self.config.fan_out_list)" in model_runner
+    allocation_sum = "sum(self.config.fan_out_list)" in model_runner
+
+    return [
+        Check(
+            "non-uniform allocation validation",
+            allocation_length and allocation_sum,
+            "model_runner validates K+1 entries and derives MQ_LEN from their sum",
+        ),
+        Check(
+            "paired output export",
+            dump_argument and dump_writer,
+            "bench.py must accept --dump_outputs and write output_ids JSONL",
+        ),
+        Check(
+            "prompt offset wiring",
+            offset_signature and offset_forwarded,
+            "bench_helpers.py must pass args.prompt_offset into dataset loaders",
+        ),
+        Check(
+            "strict dataset fallback guard",
+            "strict_dataset" in bench and "strict_dataset" in helpers,
+            "optional upstream support; run_gpu_pair.sh also preflights files and rejects fallback logs",
+            required=False,
+        ),
+    ]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Inspect SSD policy-viewer integration without modifying the checkout."
+    )
+    parser.add_argument("repo_root", type=Path, help="checkout containing ssd/bench/bench.py")
+    parser.add_argument(
+        "--require-runner",
+        action="store_true",
+        help="fail if prerequisites used by run_gpu_pair.sh are missing",
+    )
+    args = parser.parse_args()
+    repo = args.repo_root.expanduser().resolve()
+    checks = inspect(repo)
+
+    print(f"Policy viewer compatibility check: {repo}")
+    for check in checks:
+        status = "PASS" if check.passed else ("INFO" if not check.required else "FAIL")
+        print(f"[{status}] {check.name}: {check.detail}")
+    print("No files were modified.")
+
+    if args.require_runner and any(check.required and not check.passed for check in checks):
+        print("Runner prerequisites are missing; refusing to start a GPU comparison.")
+        return 2
+    return 0
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("repo_root", type=Path, help="Path containing ssd/bench/bench.py")
-    args = parser.parse_args()
-    patch(args.repo_root.resolve())
+    raise SystemExit(main())

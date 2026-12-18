@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "title": "Policy viewer demonstration",
+  "result_provenance": "synthetic",
+  "metrics": {
+    "matched_prompts": 2,
+    "identical_outputs": 1
+  },
+  "notes": "Invented values for UI testing only. This is not a benchmark result.",
+  "runs": [
+    {
+      "name": "CPU replay example",
+      "result_provenance": "cpu-replayed",
+      "metrics": {
+        "heldout_hit_rate": 0.625
+      }
+    },
+    {
+      "name": "Offline upper bound example",
+      "result_provenance": "oracle",
+      "metrics": {
+        "coverage_upper_bound": 0.875
+      }
+    }
+  ]
+}

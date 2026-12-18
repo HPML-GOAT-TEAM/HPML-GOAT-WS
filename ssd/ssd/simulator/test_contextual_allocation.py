@@ -3,7 +3,7 @@ import pytest
 from contextual_allocation import (
     VerificationContext, Observation, average_rank_gains, sample_observations,
     empirical_rank_gains, exact_prefix_dp, exhaustive_prefix, score,
-    uniform_allocation, geometric_allocation, perfect_context_oracle,
+    uniform_allocation, geometric_allocation, target_informed_oracles,
     make_synthetic_contexts, fit_entropy_buckets, bucket_score, mean_weights,
 )
 
@@ -86,8 +86,9 @@ def test_oracle_bounds_and_budget():
     M=7
     gains=average_rank_gains(cs)
     F,global_value=exact_prefix_dp(gains,M)
-    ranked,arbitrary=perfect_context_oracle(cs,M)
-    assert global_value <= ranked+1e-12 <= arbitrary+1e-12 <= 1+1e-12
+    fixed,target_selected,joint=target_informed_oracles(cs,F)
+    assert np.isclose(global_value,fixed)
+    assert fixed <= target_selected+1e-12 <= joint+1e-12 <= 1+1e-12
     assert F.sum()==M
     assert np.isclose(mean_weights(cs).sum(),1)
 

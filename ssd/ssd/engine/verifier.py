@@ -20,6 +20,7 @@ class Verifier(VerifierBase):
         jit_speculate: bool = False,
         tokenizer: AutoTokenizer = None,
         metrics: dict = None,
+        trace_writer=None,
     ):
         super().__init__(lookahead, device)
         self.target_model_runner = target_model_runner
@@ -28,6 +29,7 @@ class Verifier(VerifierBase):
         self.jit_speculate = jit_speculate
         self.tokenizer = tokenizer
         self.metrics = metrics
+        self.trace_writer = trace_writer
 
     def prefill(self, seqs: list[Sequence], eagle: bool = False) -> VerifyResult:
         result = self.target_model_runner.call("run", seqs, True)
@@ -104,6 +106,29 @@ class Verifier(VerifierBase):
             async_fan_out=self.async_fan_out,
             jit_speculate=self.jit_speculate,
         )
+
+        if self.trace_writer is not None:
+            for i, (seq, suffix, recovery_token) in enumerate(
+                    zip(seqs, new_suffixes, recovery_tokens)):
+                accepted_prefix = len(suffix) - 1
+                seq.pending_lookup_round = seq.spec_round
+                self.trace_writer.write(
+                    "target_verification",
+                    seq_id=seq.seq_id,
+                    request_id=f"seq-{seq.seq_id}",
+                    spec_round=seq.spec_round,
+                    k=accepted_prefix,
+                    accepted_prefix=accepted_prefix,
+                    recovery_token=int(recovery_token),
+                    lookup_key=[seq.seq_id, accepted_prefix, int(recovery_token)],
+                    current_lookup_hit=(
+                        bool(speculate_result.cache_hits[i].item())
+                        if speculate_result.cache_hits is not None else None),
+                    temperature=float(seq.temperature),
+                    draft_temperature=float(
+                        seq.draft_temperature
+                        if seq.draft_temperature is not None else seq.temperature),
+                )
 
         self.metrics["target_verify_times"].append(perf_counter() - _tv0)
 

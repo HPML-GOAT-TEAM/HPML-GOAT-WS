@@ -11,7 +11,7 @@ from ssd.utils.async_helpers.async_spec_helpers import compute_megaspec_lookahea
 
 class Scheduler:
 
-    def __init__(self, config: Config, draft_cfg: Config | None = None):
+    def __init__(self, config: Config, draft_cfg: Config | None = None, trace_writer=None):
         self.max_num_seqs = config.max_num_seqs
         self.fan_out_list = config.fan_out_list
         self.fan_out_list_miss = config.fan_out_list_miss
@@ -26,6 +26,7 @@ class Scheduler:
         self.block_size = config.kvcache_block_size
         self.verbose = config.verbose
         self.draft_async = config.draft_async
+        self.trace_writer = trace_writer
         self.block_manager = BlockManager(
             config.num_kvcache_blocks, config.kvcache_block_size, is_draft=False, verbose=self.verbose, max_model_len=self.max_model_len)
 
@@ -128,6 +129,15 @@ class Scheduler:
         return scheduled_seqs, False
 
     def preempt(self, seq: Sequence):
+        if self.trace_writer is not None:
+            self.trace_writer.write(
+                "lifecycle",
+                seq_id=seq.seq_id,
+                request_id=f"seq-{seq.seq_id}",
+                spec_round=(seq.spec_round if seq.spec_round >= 0 else None),
+                pending_lookup_round=seq.pending_lookup_round,
+                action="preemption",
+            )
         # print(f"[_preempt] Seq {seq.seq_id}: preempting sequence", flush=True)
         seq.status = SequenceStatus.WAITING
         seq.recovery_token_id = None
@@ -140,6 +150,7 @@ class Scheduler:
         seq.num_prompt_tokens = seq.num_tokens
         # reinit like it's new, this can be a flag for "am on first spec step"
         seq.last_spec_step_accepted_len = -1
+        seq.pending_lookup_round = None
         # Clear extend data so re-prefilled seq doesn't send stale extend to draft
         seq.extend_count = 0
         seq.extend_eagle_acts = None
@@ -320,9 +331,17 @@ class Scheduler:
                     seq.extend_token_ids = None
 
             if finished:
+                if self.trace_writer is not None:
+                    self.trace_writer.write(
+                        "lifecycle",
+                        seq_id=seq.seq_id,
+                        request_id=f"seq-{seq.seq_id}",
+                        spec_round=seq.spec_round,
+                        pending_lookup_round=seq.pending_lookup_round,
+                        action="completion",
+                    )
                 if __debug__: print(f'Sequence {seq.seq_id} finished, deallocating and marking as done + removing from running', flush=True)
                 seq.status = SequenceStatus.FINISHED
                 self.block_manager.deallocate(seq)
                 self.draft_block_manager.deallocate(seq)
                 self.running.remove(seq)
-    

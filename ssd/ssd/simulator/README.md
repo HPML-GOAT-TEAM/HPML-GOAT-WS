@@ -14,26 +14,37 @@ Install `numpy`, `matplotlib`, `pytest` (Python >=3.10).
 
 ```bash
 python -m pytest -q
-python run_study.py --out results --K 7 --V 32 --M 24 --n-train 2400 --n-test 800 --repetitions 3 --seed 20
+python run_study.py --out generated_results --K 7 --V 32 --M 24 --n-train 2400 --n-test 800 --repetitions 3 --seed 20
 ```
 
-`results/study_results.json` contains every seed/configuration; `results/policy_results.csv` stores all policy scores and allocations; `results/delta_results.csv` stores paired per-context differences; three PNG figures are generated. Figures and percentages are **synthetic CPU simulation**, not real Qwen or A100 results. `entropy_bucket_dp_diagnostic` uses a draft-observable entropy feature but requires variable fan-out layouts unsupported by the current fixed CUDA-graph implementation; context-specific target-p oracle bounds are not deployable.
+Generated files go under `generated_results/` by default so study runs do not overwrite the committed reference artifacts in `results/`. `study_results.json` contains every seed/configuration; `policy_results.csv` stores policy records; `oracle_results.csv` stores separate oracle-bound records and their information provenance; `delta_results.csv` stores paired per-context differences; three PNG figures are generated. Synthetic records use `result_provenance="synthetic"`; real trace replay uses `result_provenance="cpu-replayed"`. Figures and percentages are **synthetic CPU simulation**, not real Qwen or A100 results. `entropy_bucket_dp_diagnostic` uses a draft-observable entropy feature but requires variable fan-out layouts unsupported by the current fixed CUDA-graph implementation.
+
+The synthetic study reports three deliberately distinct quantities on the same context subset: fixed F with draft-q ranking; target-informed candidate selection while holding that F fixed; and joint target-informed allocation plus candidate selection. The latter two use the full target distribution, never the realized recovery token, and are unavailable for real traces.
 
 ## Transition to real SSD traces
 
-At each actual verification round, capture:
+Capture the target and draft event streams. Only prediction events carry a cache epoch. A lookup names its source explicitly; target verification intentionally has no cache epoch:
 
 ```json
-{"request_id":"req-1","k":2,"recovery_token":55,"candidates":[31,55,12,16,18,20,19,22]}
+{"schema_version":1,"run_id":"study-17","event_type":"request_created","request_id":"seq-17","seq_id":17,"prompt_hash":"0000000000000000000000000000000000000000000000000000000000000000","dataset":"gsm","dataset_row":4,"split":"unspecified"}
+{"schema_version":1,"run_id":"study-17","event_type":"prediction_created","request_id":"seq-17","cache_epoch":3,"seq_id":17,"spec_round":8,"allocation":[2,2,2],"candidate_rankings":[[31,55],[8,9],[12,16]]}
+{"schema_version":1,"run_id":"study-17","event_type":"target_verification","request_id":"seq-17","seq_id":17,"spec_round":8,"k":0,"accepted_prefix":0,"recovery_token":55,"lookup_key":[17,0,55]}
+{"schema_version":1,"run_id":"study-17","event_type":"cache_lookup","request_id":"seq-17","seq_id":17,"spec_round":9,"source_verification_round":8,"source_cache_epoch":3,"lookup_key":[17,0,55],"observed_hit":true,"cache_state":"active"}
 ```
 
-Here `candidates` is the pre-verification q-ranked candidate list **for the realized k**, with all up to R ranks captured regardless of which F is currently used. The list must exclude the drafted token if k<K; use bonus candidates if k=K. `request_id` is the original prompt/sequence identifier, not a random per-step ID. Do NOT select or rerank `candidates` based on the realized target token. Record the draft policy and sampler coefficient C, target/draft checkpoints, tokenizer, precision, seed, request IDs, and whether the record came from a hit or miss. Logs that only contain `cache_hit=true/false` cannot evaluate other F counterfactually.
+Replay requires `schema_version=1` and one identical nonempty `run_id` on every engine event across all input files. It joins the lookup to prediction with `(source_cache_epoch, seq_id, source_verification_round)` and to verification with `(seq_id, source_verification_round)`. Duplicate prediction keys are rejected. Replay never derives a join from event order. `candidate_rankings` is captured at prediction creation for every k and through rank R regardless of the logged F. Rows k<K exclude the drafted token; k=K contains bonus candidates. Do not select or rerank candidates using the realized target token. Replay first checks that `allocation` reproduces `observed_hit`, then computes counterfactual gains.
+
+An initial lookup has `cache_state="initial_empty"`, null source fields, and `observed_hit=false`. Preemption and completion are linked through lifecycle `pending_lookup_round`; cache replacement is identified from cache state or an epoch mismatch. Missing source events, target events, keys, or inconsistent hit evidence are classified `missing_or_corrupt`; they are excluded and never counted as misses. Old one-row-per-round records are accepted only with `"alignment":"unaligned"`.
 
 ```bash
-python trace_replay.py recorded_rounds.jsonl --K 7 --R 8 --M 24 --out results/trace_policy.csv
+python trace_replay.py target_events.jsonl draft_events.jsonl --K 7 --R 8 --M 24 --out generated_results/trace_policy.csv
 ```
 
-The adapter group-splits requests so the same request cannot appear in both calibration and held-out sets. At ranking depth R it can only evaluate `F_k <= R`. The script is NOT a GPU trace collector; instrumentation still must be added to the engine and independently verified. At a fixed draft sampling policy, the offline comparison estimates one-step coverage; it does NOT guarantee the changed allocation preserves contexts, numerical output, scheduling, or end-to-end throughput. Change of C needs new calibration traces.
+The adapter requires valid SHA-256 `prompt_hash` metadata from `request_created` for every eligible aligned round and groups calibration/held-out data by that hash, enforcing disjoint prompts even if a prompt has multiple request IDs. Request-ID splitting is retained only for explicitly unaligned legacy rows. At ranking depth R it can only evaluate `F_k <= R`. Real replay marks target-informed bounds unavailable: a realized token and candidate list are not a target probability distribution. The script is NOT a GPU trace collector. At a fixed draft sampling policy, offline comparison estimates one-step coverage; it does NOT guarantee changed allocation preserves contexts, numerical output, scheduling, or end-to-end throughput. Change of C needs new calibration traces.
+
+## Greedy and stochastic terminology
+
+Greedy decoding means the draft/target token choice is an argmax under the configured model; it does not mean the allocation is optimized by a greedy marginal algorithm. The prefix allocator is an exact dynamic program because buying rank j requires buying all earlier ranks. Stochastic mode means proposals and verifier accept/reject/recovery outcomes are sampled under the configured p/q sampler. Synthetic Monte Carlo samples those outcomes; trace replay does not resample them and only evaluates the recorded policy distribution.
 
 ## Research questions / limitations
 

@@ -21,6 +21,7 @@ from transformers import AutoTokenizer
 import torch
 import torch.multiprocessing as mp
 from ssd.utils.nvtx import nvtx_range, profile_window
+from ssd.trace_events import TraceEventWriter, prompt_metadata
 
 
 
@@ -45,6 +46,10 @@ class LLMEngine:
         config_kwargs = {k: v for k, v in kwargs.items() if k in config_fields}
         config = Config(model, **config_kwargs)
         self.config = config
+        self.trace_writer = None
+        if config.trace_dir is not None:
+            self.trace_writer = TraceEventWriter(
+                config.trace_dir, "target_events.jsonl", config.trace_run_id)
         Sequence.block_size = config.kvcache_block_size 
 
         assert config.kvcache_block_size >= (
@@ -117,7 +122,11 @@ class LLMEngine:
 
         self.tokenizer = AutoTokenizer.from_pretrained(config.model, use_fast=True)
         config.eos = self.tokenizer.eos_token_id
-        self.scheduler = Scheduler(config, draft_cfg=self.draft_cfg if config.speculate else None)
+        self.scheduler = Scheduler(
+            config,
+            draft_cfg=self.draft_cfg if config.speculate else None,
+            trace_writer=self.trace_writer,
+        )
         assert config.max_model_len == self.scheduler.max_model_len
 
         print(f"[LLMEngine] finished llm_engine init", flush=True)
@@ -162,6 +171,8 @@ class LLMEngine:
                     self.draft_ps.join(timeout=2)
         except Exception:
             pass
+        if self.trace_writer is not None:
+            self.trace_writer.close()
         # 5) Kill resource tracker so it doesn't print spurious warnings,
         #    then clean up POSIX semaphores ourselves before hard exit.
         try:
@@ -185,11 +196,29 @@ class LLMEngine:
         if hard:
             os._exit(0)
 
-    def add_request(self, prompt: str | list[int], sampling_params: SamplingParams):
+    def add_request(
+        self,
+        prompt: str | list[int],
+        sampling_params: SamplingParams,
+        request_metadata: dict | None = None,
+    ) -> Sequence:
         if isinstance(prompt, str):
             prompt = self.tokenizer.encode(prompt)
         seq = Sequence(prompt, sampling_params)
+        trace_metadata = None
+        if self.trace_writer is not None:
+            metadata = dict(request_metadata or {})
+            prompt_index = metadata.pop("prompt_index", seq.seq_id)
+            trace_metadata = prompt_metadata(prompt, prompt_index, metadata)
+            # Reject non-standard or unserializable metadata before queue mutation.
+            import json
+            json.dumps(trace_metadata, allow_nan=False)
         self.scheduler.add(seq)
+        if self.trace_writer is not None:
+            self.trace_writer.write(
+                "request_created", seq_id=seq.seq_id,
+                request_id=f"seq-{seq.seq_id}", **trace_metadata)
+        return seq
 
 
     def step(self, step: InferenceStep):
@@ -287,6 +316,7 @@ class LLMEngine:
                     draft_runner_rank=self.num_tp_gpus,
                     tokenizer=self.tokenizer,
                     verbose=config.verbose,
+                    trace_enabled=self.trace_writer is not None,
                 )
             else:
                 speculator = SpeculatorSync(
@@ -304,6 +334,7 @@ class LLMEngine:
                 jit_speculate=config.jit_speculate,
                 tokenizer=self.tokenizer,
                 metrics=METRICS,
+                trace_writer=self.trace_writer,
             )
             return SpecDecodeStep(
                 scheduler=self.scheduler,
@@ -326,6 +357,7 @@ class LLMEngine:
         sampling_params: SamplingParams | list[SamplingParams],
         use_tqdm: bool = True,
         stream_callback=None,
+        request_metadata: list[dict] | None = None,
     ) -> list[str]:
         for k in METRICS:
             METRICS[k] = [] if isinstance(METRICS[k], list) else 0
@@ -335,8 +367,15 @@ class LLMEngine:
                         desc="Generating", dynamic_ncols=True)
         if not isinstance(sampling_params, list):
             sampling_params = [sampling_params] * len(prompts)
-        for prompt, sp in zip(prompts, sampling_params):
-            self.add_request(prompt, sp)
+        if request_metadata is not None and len(request_metadata) != len(prompts):
+            raise ValueError("request_metadata must match prompts")
+        for prompt_index, (prompt, sp) in enumerate(zip(prompts, sampling_params)):
+            metadata = None
+            if self.trace_writer is not None:
+                metadata = dict(
+                    request_metadata[prompt_index] if request_metadata is not None else {})
+                metadata["prompt_index"] = prompt_index
+            self.add_request(prompt, sp, metadata)
 
         outputs = {}
         inference_step = self.create_inference_step(self.config)

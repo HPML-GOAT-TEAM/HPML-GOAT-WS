@@ -171,7 +171,7 @@ class ModelRunner:
             # pages_for_max_len = (self.config.max_model_len + self.block_size - 1) // self.block_size
             last_page_len_max_len = self.config.max_model_len % self.block_size
             last_page_len_max_len = self.block_size if last_page_len_max_len == 0 else last_page_len_max_len
-            MQ_LEN = self.config.async_fan_out * (self.config.speculate_k + 1)
+            MQ_LEN = self.config.MQ_LEN
             
             cu_seqlens_q = torch.empty(max_bs + 1, dtype=torch.int32, device=self.device)
             kv_indptr = torch.empty(max_bs + 1, dtype=torch.int32, device=self.device)
@@ -679,4 +679,3 @@ class ModelRunner:
                 return logits, conditioning
             return logits
     
-

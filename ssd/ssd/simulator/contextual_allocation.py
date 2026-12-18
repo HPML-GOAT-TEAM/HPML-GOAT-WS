@@ -18,6 +18,11 @@ from itertools import product
 from typing import Sequence
 import numpy as np
 
+try:
+    from .prefix_dp import exact_budget_prefix_dp
+except ImportError:  # Direct script execution from this directory.
+    from prefix_dp import exact_budget_prefix_dp
+
 
 @dataclass
 class VerificationContext:
@@ -221,29 +226,9 @@ def exact_prefix_dp(gains: np.ndarray, M: int) -> tuple[np.ndarray, float]:
     caps = _capacities(n - 1, V)
     if not isinstance(M, (int, np.integer)) or not 0 <= M <= caps.sum():
         raise ValueError("invalid branch budget M")
-    dp = np.full((n + 1, M + 1), -np.inf)
-    back = np.full((n + 1, M + 1), -1, dtype=int)
-    dp[0,0] = 0
-    for k in range(n):
-        cumulative = np.r_[0.0, np.cumsum(gains[k, :caps[k]])]
-        for m in range(M+1):
-            for f in range(min(caps[k],m)+1):
-                prev = dp[k,m-f]
-                if not np.isfinite(prev):
-                    continue
-                candidate = prev + cumulative[f]
-                if candidate > dp[k+1,m] + 1e-14:
-                    dp[k+1,m], back[k+1,m] = candidate, f
-    if back[n,M] < 0:
-        raise ValueError("infeasible budget")
-    F = np.zeros(n,dtype=int)
-    remaining = M
-    for k in range(n,0,-1):
-        F[k-1] = back[k,remaining]
-        remaining -= F[k-1]
-    assert remaining == 0
-    assert np.isclose(score(gains,F),dp[n,M],atol=1e-10)
-    return F, float(dp[n,M])
+    F, value = exact_budget_prefix_dp(gains, caps, M)
+    assert np.isclose(score(gains,F), value, atol=1e-10)
+    return F, value
 
 
 def uniform_allocation(K:int,V:int,M:int)->np.ndarray:
@@ -292,18 +277,33 @@ def exhaustive_prefix(gains: np.ndarray, M: int):
     return best,val
 
 
-def perfect_context_oracle(contexts: Sequence[VerificationContext], M:int):
-    """Unachievable upper bounds: per-context optimal ranked prefix and arbitrary tokens.
+def target_informed_oracles(
+    contexts: Sequence[VerificationContext], F: Sequence[int]
+) -> tuple[float, float, float]:
+    """Distribution-informed bounds without using a realized recovery token.
 
-    Both ORACLES have access to future p, so cannot be used in production.
+    Returns, in order: fixed ``F`` with draft-q ranking; target-informed token
+    selection with the same ``F``; and joint target-informed allocation plus
+    token selection under the same total budget. The latter two use each
+    context's full target distribution and are not deployable policies.
     """
-    _validate_contexts(contexts)
-    ranked, arbitrary = [], []
+    K, V = _validate_contexts(contexts)
+    F = np.asarray(F, dtype=int)
+    caps = _capacities(K, V)
+    if F.shape != (K + 1,) or np.any(F < 0) or np.any(F > caps):
+        raise ValueError("F out of bounds")
+    M = int(F.sum())
+    fixed_draft, fixed_target, joint_target = [], [], []
     for c in contexts:
-        _,h = exact_prefix_dp(c.rank_gains(),M)
-        ranked.append(h)
-        arbitrary.append(float(np.sort(c.outcome_mass().ravel())[-M:].sum()) if M else 0.0)
-    return float(np.mean(ranked)),float(np.mean(arbitrary))
+        mass = c.outcome_mass()
+        fixed_draft.append(score(c.rank_gains(), F))
+        fixed_target.append(sum(
+            float(np.sort(mass[k])[-f:].sum()) if f else 0.0
+            for k, f in enumerate(F)
+        ))
+        joint_target.append(float(np.sort(mass.ravel())[-M:].sum()) if M else 0.0)
+    return tuple(float(np.mean(values)) for values in
+                 (fixed_draft, fixed_target, joint_target))
 
 
 def mean_weights(contexts: Sequence[VerificationContext]) -> np.ndarray:
@@ -372,14 +372,15 @@ def demo():
     F_dp,_=exact_prefix_dp(empirical,M)
     threshold,Fs=fit_entropy_buckets(train,observations,M)
     testg=average_rank_gains(test)
-    oracle_ranked,oracle_free=perfect_context_oracle(test,M)
+    oracle_fixed,oracle_selected,oracle_joint=target_informed_oracles(test,F_dp)
     rows = [
         ("Uniform",F_uniform,score(testg,F_uniform)),
         ("Geometric, measured w",F_geometric,score(testg,F_geometric)),
         ("DP, empirical rank gains",F_dp,score(testg,F_dp)),
         ("Draft-entropy bucket DP",None,bucket_score(test,threshold,Fs)),
-        ("Future-p ranked oracle (not deployable)",None,oracle_ranked),
-        ("Future-p free-token oracle (not deployable)",None,oracle_free),
+        ("Fixed F + draft ranking",None,oracle_fixed),
+        ("Fixed F + future-p candidate selection",None,oracle_selected),
+        ("Future-p joint allocation + selection",None,oracle_joint),
     ]
     print(f"K={K}, V={V}, M={M}; training contexts={len(train)}, held-out={len(test)}")
     print("Mean training accepted-length weights",np.round(mean_weights(train),4))

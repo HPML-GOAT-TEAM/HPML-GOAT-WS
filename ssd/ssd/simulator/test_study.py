@@ -35,5 +35,11 @@ def test_end_to_end_small_study_determinism():
     b=study_one(23,K=2,V=6,M=4,n_train=80,n_test=30,n_sample_oracle=8)
     assert a['policy_means']==b['policy_means']
     assert a['allocations']==b['allocations']
-    assert 0 <= a['oracle_subset_prefix_dp'] <= a['oracle_context_ranked'] <= a['oracle_context_free'] <= 1
+    assert a['result_provenance']=='synthetic'
+    assert all(r['result_provenance']=='synthetic' and r['record_kind']=='policy'
+               for r in a['policy_records'])
+    assert all(r['result_provenance']=='synthetic' and r['record_kind']=='oracle_bound'
+               and r['oracle_provenance'] for r in a['oracle_records'])
+    assert [r['target_informed'] for r in a['oracle_records']]==[False,True,True]
+    assert 0 <= a['oracle_fixed_F_draft_ranking'] <= a['oracle_fixed_F_target_selection'] <= a['oracle_joint_target_allocation_selection'] <= 1
     assert all(0<=v<=1 for v in a['policy_means'].values())

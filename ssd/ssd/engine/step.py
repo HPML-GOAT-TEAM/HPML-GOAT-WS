@@ -112,7 +112,8 @@ class SpecDecodeStep(InferenceStep):
         )
         #### STEP 1: SPECULATE ####
         _ts = perf_counter()
-        speculate_result = self.speculator.speculate(seqs, in_verify_result)
+        with nvtx_range("target:handshake"):
+            speculate_result = self.speculator.speculate(seqs, in_verify_result)
         # speculate() ends with a .tolist(), so this covers the whole wait without an extra sync
         self.verifier.metrics["speculate_times"].append(perf_counter() - _ts)
 

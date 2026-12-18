@@ -1,0 +1,210 @@
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+Draft runner created on rank 2 (async)!
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner about to wrapper.init()] graph_bs_list=[1]
+wrapper backend is auto
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+Starting Qwen3ForCausalLM init, draft=True, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=True, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca
+
+Loading model files:   0%|          | 0/1 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]
+Loading model files: 100%|██████████| 1/1 [00:00<00:00,  3.52it/s]
+Loading model files: 100%|██████████| 1/1 [00:00<00:00,  3.51it/s]
+
+Loading model files:   6%|▌         | 1/17 [00:00<00:08,  1.84it/s]
+Loading model files:   6%|▌         | 1/17 [00:00<00:09,  1.72it/s]
+Loading model files:  12%|█▏        | 2/17 [00:00<00:07,  2.10it/s]
+Loading model files:  12%|█▏        | 2/17 [00:01<00:07,  1.99it/s]
+Loading model files:  18%|█▊        | 3/17 [00:01<00:06,  2.19it/s]
+Loading model files:  18%|█▊        | 3/17 [00:01<00:06,  2.09it/s]
+Loading model files:  24%|██▎       | 4/17 [00:01<00:05,  2.24it/s]
+Loading model files:  24%|██▎       | 4/17 [00:01<00:06,  2.14it/s]
+Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.25it/s]
+Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.13it/s]
+Loading model files:  35%|███▌      | 6/17 [00:02<00:04,  2.27it/s]
+Loading model files:  35%|███▌      | 6/17 [00:02<00:05,  2.15it/s]
+Loading model files:  41%|████      | 7/17 [00:03<00:04,  2.29it/s]
+Loading model files:  41%|████      | 7/17 [00:03<00:04,  2.17it/s]
+Loading model files:  47%|████▋     | 8/17 [00:03<00:03,  2.25it/s]
+Loading model files:  47%|████▋     | 8/17 [00:03<00:04,  2.17it/s]
+Loading model files:  53%|█████▎    | 9/17 [00:04<00:03,  2.25it/s]
+Loading model files:  53%|█████▎    | 9/17 [00:04<00:03,  2.16it/s]
+Loading model files:  59%|█████▉    | 10/17 [00:04<00:03,  2.26it/s]
+Loading model files:  59%|█████▉    | 10/17 [00:04<00:03,  2.20it/s]
+Loading model files:  65%|██████▍   | 11/17 [00:04<00:02,  2.25it/s]
+Loading model files:  65%|██████▍   | 11/17 [00:05<00:02,  2.21it/s]
+Loading model files:  71%|███████   | 12/17 [00:05<00:02,  2.26it/s]
+Loading model files:  71%|███████   | 12/17 [00:05<00:02,  2.21it/s]
+Loading model files:  76%|███████▋  | 13/17 [00:05<00:01,  2.34it/s]
+Loading model files:  76%|███████▋  | 13/17 [00:05<00:01,  2.28it/s]
+Loading model files:  82%|████████▏ | 14/17 [00:06<00:01,  2.31it/s]
+Loading model files:  82%|████████▏ | 14/17 [00:06<00:01,  2.19it/s]
+Loading model files:  88%|████████▊ | 15/17 [00:06<00:00,  2.25it/s]
+Loading model files:  88%|████████▊ | 15/17 [00:06<00:00,  2.20it/s]
+Loading model files:  94%|█████████▍| 16/17 [00:06<00:00,  2.48it/s]
+Loading model files:  94%|█████████▍| 16/17 [00:07<00:00,  2.43it/s]
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.40it/s]
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.29it/s]
+
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.38it/s]
+Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.21it/s]
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 28, 2247, 256, 8, 128])
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 1073, 256, 4, 128])
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 1072, 256, 4, 128])
+About to capture FI cudagraphs for bs=[1]
+F=3, fan_out_list=[3, 3, 3, 3, 3, 3, 3, 3], fan_out_list_miss=[3, 3, 3, 3, 3, 3, 3, 3], MQ_LEN=24
+DraftRunner set up, starting draft_loop
+F=3, fan_out_list=[3, 3, 3, 3, 3, 3, 3, 3], fan_out_list_miss=[3, 3, 3, 3, 3, 3, 3, 3], MQ_LEN=24
+F=3, fan_out_list=[3, 3, 3, 3, 3, 3, 3, 3], fan_out_list_miss=[3, 3, 3, 3, 3, 3, 3, 3], MQ_LEN=24
+[LLMEngine] finished llm_engine init
+
+============================================================
+SWEEP [1/1] temp=0.0 b=1
+============================================================
+
+Generating:   0%|          | 0/40 [00:00<?, ?it/s]
+Generating:   2%|▎         | 1/40 [01:05<42:15, 65.01s/it]
+Generating:   5%|▌         | 2/40 [01:08<18:15, 28.83s/it]
+Generating:   8%|▊         | 3/40 [01:11<10:25, 16.90s/it]
+Generating:  10%|█         | 4/40 [01:12<06:19, 10.54s/it]
+Generating:  12%|█▎        | 5/40 [01:12<04:07,  7.06s/it]
+Generating:  15%|█▌        | 6/40 [01:14<02:52,  5.09s/it]
+Generating:  18%|█▊        | 7/40 [01:15<02:04,  3.78s/it]
+Generating:  20%|██        | 8/40 [01:18<01:54,  3.59s/it]
+Generating:  22%|██▎       | 9/40 [01:21<01:46,  3.43s/it][block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+[block_manager] WARNING: Sequence length + lookahead would exceed max model length
+Process SpawnProcess-1:
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/bench.py", line 430, in <module>
+[rank0]:     main()
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/bench.py", line 381, in main
+[rank0]:     outputs, total_time, metrics = run_benchmark(args, llm, prompts, cur_sampling_params)
+[rank0]:                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/bench.py", line 266, in run_benchmark
+[rank0]:     outputs, metrics = llm.generate(prompts, sampling_params)
+[rank0]:                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/llm_engine.py", line 359, in generate
+[rank0]:     output = self.step(inference_step)
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/llm_engine.py", line 198, in step
+[rank0]:     ttl_tokens = step.prefill(seqs) if is_prefill else step.decode(seqs)
+[rank0]:                                                        ^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/step.py", line 126, in decode
+[rank0]:     out_verify_result = self.verifier.verify(seqs, speculate_result, eagle=self.eagle)
+[rank0]:                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/verifier.py", line 65, in verify
+[rank0]:     result = self.target_model_runner.call("run", seqs, False, False, True)
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/model_runner.py", line 428, in call
+[rank0]:     return method(*args)
+[rank0]:            ^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/model_runner.py", line 650, in run
+[rank0]:     input_ids, positions = self.prepare_decode(seqs, verify=not last_only)
+[rank0]:                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/model_runner.py", line 524, in prepare_decode
+[rank0]:     block_tables = prepare_block_tables_from_seqs(seqs, self.is_draft) # if verify, set cu_seqlens_q as well
+[rank0]:                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/ssd/engine/helpers/runner_helpers.py", line 118, in prepare_block_tables_from_seqs
+[rank0]:     max_len = max(len(seq.block_table) for seq in seqs)
+[rank0]:               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]: ValueError: max() iterable argument is empty
+Traceback (most recent call last):
+[LLMEngine] Exiting (hard=True)
+  File "/usr/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+    self.run()
+  File "/usr/lib/python3.12/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/model_runner.py", line 155, in __init__
+    self.loop()
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/model_runner.py", line 378, in loop
+    self.call(method_name, *args)
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/model_runner.py", line 428, in call
+    return method(*args)
+           ^^^^^^^^^^^^^
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/model_runner.py", line 650, in run
+    input_ids, positions = self.prepare_decode(seqs, verify=not last_only)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/model_runner.py", line 524, in prepare_decode
+    block_tables = prepare_block_tables_from_seqs(seqs, self.is_draft) # if verify, set cu_seqlens_q as well
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/helpers/runner_helpers.py", line 118, in prepare_block_tables_from_seqs
+    max_len = max(len(seq.block_table) for seq in seqs)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: max() iterable argument is empty
+Process SpawnProcess-2:
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+    self.run()
+  File "/usr/lib/python3.12/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/draft_runner.py", line 53, in __init__
+    self.draft_loop()
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/draft_runner.py", line 964, in draft_loop
+    tree_decode_args = self._build_tree_batch(partial_tree_decode_args, glue_decode_input_ids)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/jasonjrlin3062/HPML-GOAT-WS/ssd/bench/../ssd/engine/draft_runner.py", line 678, in _build_tree_batch
+    _pre_j_idx_flat = torch.cat([self._fan_idx_hit if int(h) else self._fan_idx_miss for h in cache_hits_list])
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/ssd/.venv/lib/python3.12/site-packages/torch/utils/_device.py", line 103, in __torch_function__
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: torch.cat(): expected a non-empty list of Tensors

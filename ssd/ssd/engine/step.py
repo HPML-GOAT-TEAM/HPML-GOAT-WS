@@ -111,8 +111,10 @@ class SpecDecodeStep(InferenceStep):
             eagle_acts=eagle_sentinel,
         )
         #### STEP 1: SPECULATE ####
-        with nvtx_range("target:handshake"):
-            speculate_result = self.speculator.speculate(seqs, in_verify_result)
+        _ts = perf_counter()
+        speculate_result = self.speculator.speculate(seqs, in_verify_result)
+        # speculate() ends with a .tolist(), so this covers the whole wait without an extra sync
+        self.verifier.metrics["speculate_times"].append(perf_counter() - _ts)
 
         if _prof:
             torch.cuda.synchronize()

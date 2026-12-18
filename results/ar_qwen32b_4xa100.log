@@ -1,0 +1,71 @@
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+Loading 128 prompts from humaneval...
+Loading 128 prompts from alpaca...
+Loading 128 prompts from gsm...
+Loading 128 prompts from ultrafeedback...
+Total prompts loaded: 512
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+Finishing Qwen3ForCausalLM init, draft=False, speculate=False, spec_k=6
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Loading model files:   6%|▌         | 1/17 [00:00<00:07,  2.26it/s]Loading model files:   6%|▌         | 1/17 [00:00<00:08,  1.85it/s]Loading model files:   6%|▌         | 1/17 [00:00<00:08,  1.85it/s]Loading model files:   6%|▌         | 1/17 [00:00<00:09,  1.74it/s]Loading model files:  12%|█▏        | 2/17 [00:00<00:06,  2.45it/s]Loading model files:  12%|█▏        | 2/17 [00:00<00:06,  2.22it/s]Loading model files:  12%|█▏        | 2/17 [00:00<00:07,  2.04it/s]Loading model files:  12%|█▏        | 2/17 [00:01<00:08,  1.67it/s]Loading model files:  18%|█▊        | 3/17 [00:01<00:05,  2.34it/s]Loading model files:  18%|█▊        | 3/17 [00:01<00:05,  2.45it/s]Loading model files:  18%|█▊        | 3/17 [00:01<00:06,  2.18it/s]Loading model files:  18%|█▊        | 3/17 [00:01<00:07,  1.82it/s]Loading model files:  24%|██▎       | 4/17 [00:01<00:05,  2.35it/s]Loading model files:  24%|██▎       | 4/17 [00:01<00:06,  2.13it/s]Loading model files:  24%|██▎       | 4/17 [00:01<00:05,  2.28it/s]Loading model files:  24%|██▎       | 4/17 [00:02<00:06,  1.93it/s]Loading model files:  29%|██▉       | 5/17 [00:02<00:04,  2.41it/s]Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.27it/s]Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.18it/s]Loading model files:  35%|███▌      | 6/17 [00:02<00:04,  2.51it/s]Loading model files:  29%|██▉       | 5/17 [00:02<00:06,  1.99it/s]Loading model files:  35%|███▌      | 6/17 [00:02<00:04,  2.29it/s]Loading model files:  35%|███▌      | 6/17 [00:02<00:05,  2.19it/s]Loading model files:  35%|███▌      | 6/17 [00:02<00:04,  2.22it/s]Loading model files:  41%|████      | 7/17 [00:18<00:55,  5.51s/it]Loading model files:  41%|████      | 7/17 [00:18<00:55,  5.53s/it]Loading model files:  41%|████      | 7/17 [00:18<00:55,  5.54s/it]Loading model files:  41%|████      | 7/17 [00:18<00:54,  5.43s/it]Loading model files:  47%|████▋     | 8/17 [01:02<02:38, 17.59s/it]Loading model files:  47%|████▋     | 8/17 [01:02<02:37, 17.53s/it]Loading model files:  47%|████▋     | 8/17 [01:02<02:38, 17.61s/it]Loading model files:  47%|████▋     | 8/17 [01:05<02:46, 18.55s/it]Loading model files:  53%|█████▎    | 9/17 [01:48<03:31, 26.46s/it]Loading model files:  53%|█████▎    | 9/17 [01:47<03:31, 26.44s/it]Loading model files:  53%|█████▎    | 9/17 [01:47<03:31, 26.40s/it]Loading model files:  53%|█████▎    | 9/17 [01:48<03:29, 26.18s/it]Loading model files:  59%|█████▉    | 10/17 [02:36<03:51, 33.12s/it]Loading model files:  59%|█████▉    | 10/17 [02:36<03:50, 32.92s/it]Loading model files:  59%|█████▉    | 10/17 [02:36<03:51, 33.10s/it]Loading model files:  59%|█████▉    | 10/17 [02:36<03:51, 33.13s/it]Loading model files:  65%|██████▍   | 11/17 [03:20<03:38, 36.37s/it]Loading model files:  65%|██████▍   | 11/17 [03:20<03:38, 36.48s/it]Loading model files:  65%|██████▍   | 11/17 [03:20<03:39, 36.52s/it]Loading model files:  65%|██████▍   | 11/17 [03:20<03:39, 36.51s/it]Loading model files:  71%|███████   | 12/17 [04:06<03:16, 39.32s/it]Loading model files:  71%|███████   | 12/17 [04:06<03:16, 39.31s/it]Loading model files:  71%|███████   | 12/17 [04:06<03:16, 39.23s/it]Loading model files:  71%|███████   | 12/17 [04:06<03:16, 39.32s/it]Loading model files:  76%|███████▋  | 13/17 [04:49<02:41, 40.47s/it]Loading model files:  76%|███████▋  | 13/17 [04:49<02:41, 40.46s/it]Loading model files:  76%|███████▋  | 13/17 [04:49<02:41, 40.46s/it]Loading model files:  76%|███████▋  | 13/17 [04:49<02:41, 40.41s/it]Loading model files:  82%|████████▏ | 14/17 [05:35<02:06, 42.19s/it]Loading model files:  82%|████████▏ | 14/17 [05:35<02:06, 42.18s/it]Loading model files:  82%|████████▏ | 14/17 [05:35<02:06, 42.15s/it]Loading model files:  82%|████████▏ | 14/17 [05:35<02:06, 42.21s/it]Loading model files:  88%|████████▊ | 15/17 [06:21<01:26, 43.40s/it]Loading model files:  88%|████████▊ | 15/17 [06:21<01:26, 43.41s/it]Loading model files:  88%|████████▊ | 15/17 [06:21<01:26, 43.41s/it]Loading model files:  88%|████████▊ | 15/17 [06:21<01:26, 43.40s/it]Loading model files:  94%|█████████▍| 16/17 [06:53<00:40, 40.05s/it]Loading model files:  94%|█████████▍| 16/17 [06:53<00:40, 40.06s/it]Loading model files:  94%|█████████▍| 16/17 [06:53<00:40, 40.05s/it]Loading model files:  94%|█████████▍| 16/17 [06:53<00:40, 40.04s/it]Loading model files: 100%|██████████| 17/17 [07:36<00:00, 40.88s/it]Loading model files: 100%|██████████| 17/17 [07:36<00:00, 26.86s/it]
+Loading model files: 100%|██████████| 17/17 [07:36<00:00, 40.89s/it]Loading model files: 100%|██████████| 17/17 [07:36<00:00, 40.89s/it]Loading model files: 100%|██████████| 17/17 [07:36<00:00, 26.86s/it]Loading model files: 100%|██████████| 17/17 [07:36<00:00, 26.86s/it]
+
+Loading model files: 100%|██████████| 17/17 [07:36<00:00, 40.86s/it]Loading model files: 100%|██████████| 17/17 [07:36<00:00, 26.86s/it]
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 2822, 256, 2, 128])
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 2822, 256, 2, 128])
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 2822, 256, 2, 128])
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 2822, 256, 2, 128])
+[LLMEngine] finished llm_engine init
+wandb: Currently logged in as: jaxon3062 (HPML-GOAT) to https://api.wandb.ai. Use `wandb login --relogin` to force relogin
+wandb: creating run
+wandb: Tracking run with wandb version 0.22.0
+wandb: Run data is saved locally in /data/wandb/wandb/run-20261108_214401-9nng6mbr
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run ar_qwen32b_4xa100
+wandb: ⭐️ View project at https://wandb.ai/HPML-GOAT/ssd
+wandb: 🚀 View run at https://wandb.ai/HPML-GOAT/ssd/runs/9nng6mbr
+
+============================================================
+SWEEP [1/1] temp=0.0 b=1
+============================================================
+Generating:   0%|          | 0/512 [00:00<?, ?it/s]Generating:   0%|          | 1/512 [00:17<2:25:12, 17.05s/it]Generating:   0%|          | 2/512 [00:26<1:47:37, 12.66s/it]Generating:   1%|          | 3/512 [00:36<1:35:30, 11.26s/it]Generating:   1%|          | 4/512 [00:45<1:29:42, 10.60s/it]Generating:   1%|          | 5/512 [00:55<1:26:28, 10.23s/it]Generating:   1%|          | 6/512 [01:04<1:24:27, 10.02s/it]Generating:   1%|▏         | 7/512 [01:14<1:23:06,  9.87s/it]Generating:   2%|▏         | 8/512 [01:24<1:22:09,  9.78s/it]Generating:   2%|▏         | 9/512 [01:33<1:21:28,  9.72s/it]Generating:   2%|▏         | 10/512 [01:43<1:20:56,  9.68s/it]Generating:   2%|▏         | 11/512 [01:52<1:20:33,  9.65s/it]

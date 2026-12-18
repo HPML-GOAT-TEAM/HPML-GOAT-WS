@@ -10,6 +10,7 @@ from ssd.utils.context import set_context, reset_context
 from ssd.utils.async_helpers.async_spec_helpers import get_forked_recovery_tokens_from_logits, make_glue_decode_input_ids
 from ssd.utils.async_helpers.nccl_pack import recv_int64
 from ssd.engine.helpers.cudagraph_helpers import flush_draft_profile
+from ssd.utils.suffix_fanout import SuffixLookup, pad_draft
 from ssd.utils.nvtx import nvtx_range
 
 PROFILE_DRAFT = os.environ.get("SSD_PROFILE_DRAFT", "0") == "1"
@@ -43,6 +44,9 @@ class DraftRunner(ModelRunner):
                 "EAGLE requires jit_speculate=True (cache misses need draft activations)"
 
         if self.is_draft and self.draft_async:
+            use_suffix = self.config.suffix_fanout or self.config.suffix_draft != "off"
+            self._suffix = SuffixLookup(self.config.speculate_k, self.config.suffix_min_match_len, self.config.suffix_global_requests) if use_suffix else None
+            self._suffix_hits = 0
             self._reset_tree_cache_tensors()
             self._init_prealloc_buffers()
             self._draft_step_times = []
@@ -63,13 +67,18 @@ class DraftRunner(ModelRunner):
             )
 
         # 2) receive fused int64 payload (input_ids + num_tokens + draft_block_table)
-        fused_total = total_new_tokens + batch_size + batch_size * max_blocks
+        fused_total = total_new_tokens + batch_size + batch_size * max_blocks + batch_size  # +seq_ids
         fused = recv_int64(self.async_pg, src=0, total_length=fused_total, device=self.device)
         off = 0
         input_ids = fused[off:off + total_new_tokens]; off += total_new_tokens
         num_tokens = fused[off:off + batch_size]; off += batch_size
         draft_block_table = fused[off:off + batch_size * max_blocks].view(batch_size, max_blocks).to(torch.int32); off += batch_size * max_blocks
+        seq_ids = fused[off:off + batch_size]; off += batch_size
         assert off == fused_total
+
+        if self._suffix is not None:
+            for sid, ids in zip(seq_ids.tolist(), input_ids.split(num_tokens.tolist())):
+                self._suffix.start(sid, ids.tolist())
 
         eagle_acts = None
         if use_eagle:
@@ -109,6 +118,7 @@ class DraftRunner(ModelRunner):
         self.tree_cache_tokens = None
         self.tree_cache_logits = None
         self.tree_cache_activations = None
+        self.tree_cache_boosted = None  # [N] bool, entries nominated by the suffix tree
 
     def _init_prealloc_buffers(self):
         # PERFORMANCE: pre-allocate constant tensors used every draft step to avoid repeated CUDA mallocs
@@ -209,6 +219,11 @@ class DraftRunner(ModelRunner):
         
         # Statistics
         ttl += int(B)
+
+        if self._suffix is not None:
+            for sid, keep, _ in request_keys.tolist():
+                self._suffix.advance(sid, keep)
+        sfx, sfx_drafts = None, {}
         
         if self.config.verbose:
             print(f"[hit_cache_and_respond] Request keys: {request_keys}", flush=True)
@@ -223,6 +238,10 @@ class DraftRunner(ModelRunner):
             match = torch.all(eq, dim=2)  # [B,T]
             cache_hits = match.any(dim=1)  # [B]
             ttl_hit += int(cache_hits.sum().item())
+            if self.tree_cache_boosted is not None:
+                self._suffix_hits += int((match & self.tree_cache_boosted).any(dim=1).sum().item())
+            sfx, sfx_drafts = self._suffix_choose(request_keys, cache_hits)
+            covered = cache_hits if sfx is None else cache_hits | sfx
             
             if self.config.verbose:
                 print(f"[hit_cache_and_respond] Cache hits: {cache_hits.sum().item()}/{B}", flush=True)
@@ -244,7 +263,7 @@ class DraftRunner(ModelRunner):
                     print(f"    [{i}]: key=({seq_id}, {k_idx}, {rec_token}) -> value=('{rec_text}') {hit_marker}", flush=True)
             
             # Fill hits
-            if (cache_hits.any() and not self.config.jit_speculate) or (cache_hits.all() and self.config.jit_speculate):
+            if (cache_hits.any() and not self.config.jit_speculate) or (covered.all() and self.config.jit_speculate):
                 # print(f'[hit_cache_and_respond] got all cache hits, using cached logits and tokens', flush=True)
                 # [B], arbitrary if no match but masked out
                 idx = match.float().argmax(dim=1).to(torch.int64)
@@ -270,7 +289,9 @@ class DraftRunner(ModelRunner):
                     ) # write into out_logits, out_tokens
                 if self.config.use_eagle:
                     out_activations = jit_acts
-        elif self.config.jit_speculate:
+        else:
+            sfx, sfx_drafts = self._suffix_choose(request_keys, cache_hits)
+        if self.tree_cache_keys.numel() == 0 and self.config.jit_speculate and (sfx is None or not sfx.all()):
             # Cache is empty (first iteration), must JIT all
             if self.config.verbose:
                 print(f"[hit_cache_and_respond] Cache empty, running JIT speculate for all", flush=True)
@@ -286,9 +307,37 @@ class DraftRunner(ModelRunner):
             if self.config.use_eagle:
                 out_activations = jit_acts
             
+        if sfx_drafts:
+            # The suffix tree's continuation becomes the speculation; one-hot q keeps
+            # the target's ratio acceptance exact. The glue decode below then runs the
+            # draft model over these tokens, so the fan-out builds on them as usual.
+            rows = list(sfx_drafts)
+            toks = torch.tensor(list(sfx_drafts.values()), dtype=torch.int64, device=self.device)
+            out_tokens[rows] = toks.to(out_tokens.dtype)
+            one_hot = torch.full((len(rows), K, V), float("-inf"), dtype=out_logits.dtype, device=self.device)
+            out_logits[rows] = one_hot.scatter_(2, toks.unsqueeze(2), 0.0)
+
         rec_toks = request_keys[:, 2]
         
-        return out_tokens, out_logits, make_glue_decode_input_ids(out_tokens, rec_toks), cache_hits, out_activations
+        return out_tokens, out_logits, make_glue_decode_input_ids(out_tokens, rec_toks), cache_hits, out_activations, sfx
+
+    def _suffix_choose(self, request_keys, cache_hits):
+        """suffix_draft: picks the rows whose speculation comes from the suffix tree.
+        Returns ([B] bool tensor or None if off, {row: K padded tokens})."""
+        mode = self.config.suffix_draft
+        if mode == "off":
+            return None, {}
+        hits = cache_hits.tolist()
+        drafts = {}
+        for i, (sid, _, rec) in enumerate(request_keys.tolist()):
+            if mode == "miss" and hits[i]:
+                continue
+            toks, score = self._suffix.draft(sid, rec)
+            if toks and score >= self.config.suffix_draft_min_score:
+                drafts[i] = pad_draft(toks, self.config.speculate_k)
+        sfx = torch.zeros(len(hits), dtype=torch.bool, device=self.device)
+        sfx[list(drafts)] = True
+        return sfx, drafts
 
     def _service_spec_request(self):
         """Receives a speculation request, serves it from cache, and sends results back in a single response."""
@@ -347,7 +396,7 @@ class DraftRunner(ModelRunner):
                     print(f"  Seq {seq_id}: keep_idx={keep_idx}, recovery_token={rec_token_target} ('{rec_token_text}'), n_ext={n_ext}", flush=True)
                 print(f"{'='*80}\n", flush=True)
 
-        out_tokens, out_logits, glue_decode_input_ids, cache_hits, out_activations = self.hit_cache_and_respond(
+        out_tokens, out_logits, glue_decode_input_ids, cache_hits, out_activations, sfx = self.hit_cache_and_respond(
             cache_keys, B, K, num_tokens, temperatures, draft_block_tables, target_recovery_activations)
 
         if self.config.verbose:
@@ -362,7 +411,10 @@ class DraftRunner(ModelRunner):
                     print(f"    Detokenized: {tokens_text}", flush=True)
             print(f"", flush=True)
 
-        fused_response = torch.cat([cache_hits.reshape(-1), out_tokens.reshape(-1).to(torch.int64)])
+        codes = cache_hits.reshape(-1).to(torch.int64)
+        if sfx is not None:
+            codes = codes + 2 * sfx.to(torch.int64)  # bit 1 tells the target the row is a suffix draft
+        fused_response = torch.cat([codes, out_tokens.reshape(-1).to(torch.int64)])
         dist.send(fused_response, dst=0, group=self.async_pg)
         dist.send(out_logits[:, :K, :].contiguous(), dst=0, group=self.async_pg)
 
@@ -379,6 +431,12 @@ class DraftRunner(ModelRunner):
             "extend_eagle_acts": extend_eagle_acts,
             "extend_token_ids": extend_token_ids,
         }
+        if self._suffix is not None:
+            # Read back to CPU now, before the glue decode is queued behind it.
+            keys, outs = cache_keys.tolist(), out_tokens.tolist()
+            for (sid, _, rec), out in zip(keys, outs):
+                self._suffix.remember(sid, rec, out[:K])
+            partial_tree_decode_args["suffix_req"] = (keys, outs)
 
         return glue_decode_input_ids, partial_tree_decode_args
 
@@ -653,6 +711,14 @@ class DraftRunner(ModelRunner):
 
         reset_context()
 
+        # Suffix-tree lookups run on CPU while the glue decode runs on GPU.
+        boost = None
+        if self.config.suffix_fanout:
+            keys, outs = partial_tree_decode_args["suffix_req"]
+            boost = torch.tensor(
+                [self._suffix.nominate(sid, rec, out[:K]) for (sid, _, rec), out in zip(keys, outs)],
+                dtype=torch.int64, device=self.device)
+
         # --- Extract K+1 logits/prenorms at rec+spec positions ---
         if self.config.use_eagle:
             # Packed layout: rec at cu_seqlens_q[b] + n_ext[b], spec follows
@@ -698,7 +764,11 @@ class DraftRunner(ModelRunner):
             cache_hits,
             gd_for_fork,
             tokenizer=self.tokenizer,
+            boost=boost,
         ).view(-1)
+        boosted = None
+        if boost is not None:
+            boosted = forked_rec_tokens == boost[_pre_b_flat, _pre_j_idx_flat]
 
         tree_decode_args = {
             "metadata_ints": _pre_metadata_ints,
@@ -713,6 +783,7 @@ class DraftRunner(ModelRunner):
             "cache_hits_list": cache_hits_list,
         }
         tree_decode_args["hidden_states"] = tree_hidden_states
+        tree_decode_args["boosted"] = boosted
         return tree_decode_args
 
     @torch.inference_mode()
@@ -833,6 +904,7 @@ class DraftRunner(ModelRunner):
         self.tree_cache_tokens = tokens
         self.tree_cache_logits = logits
         self.tree_cache_activations = activations
+        self.tree_cache_boosted = payload["boosted"]
         
         # Print cache population details
         if self.config.verbose:
@@ -930,6 +1002,9 @@ class DraftRunner(ModelRunner):
                 if self._draft_step_times:
                     avg_ms = sum(self._draft_step_times) * 1000 / len(self._draft_step_times)
                     print(f"[metrics] Avg draft step time (ms): {avg_ms:.2f}", flush=True)
+                if self.config.suffix_fanout:
+                    print(f"[metrics] Suffix fan-out: {self._suffix.num_nominated} nominations, "
+                          f"{self._suffix_hits} of {ttl_hit} cache hits on a nominated entry", flush=True)
                 self.exit()
                 break
 

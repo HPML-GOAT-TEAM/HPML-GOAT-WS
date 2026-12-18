@@ -9,7 +9,7 @@ from ssd import LLM, SamplingParams
 from ssd.engine.llm_engine import METRICS
 from transformers import AutoTokenizer
 import wandb
-from bench_helpers import get_model_paths, generate_benchmark_inputs
+from bench_helpers import get_model_paths, generate_benchmark_inputs, AGENT_CONFIGS
 
 
 def parse_arguments():
@@ -38,6 +38,13 @@ def parse_arguments():
     parser.add_argument("--flh", type=int, nargs='+', default=None, help="Fan out list (e.g., --flh 1 3 4 becomes [1, 3, 4])")
     parser.add_argument("--flm", type=int, nargs='+', default=None, help="Fan out list miss (e.g., --flm 1 3 4 becomes [1, 3, 4])")
     parser.add_argument("--backup", type=str, choices=["jit", "fast"], default="jit", help="Backup strategy (jit or fast)")
+    parser.add_argument("--suffix", action="store_true", help="Suffix-tree nominated fan-out (needs --spec --async and arctic-inference)")
+    parser.add_argument("--suffix_min_match", type=int, default=3, help="Minimum matched context length for a suffix nomination")
+    parser.add_argument("--suffix_draft", type=str, choices=["off", "miss", "always"], default="off",
+                        help="SuffixDecoding as the drafter: replace the speculation on cache misses (miss) or on any row (always)")
+    parser.add_argument("--suffix_draft_min_score", type=float, default=1.0,
+                        help="Use a suffix draft only if its score (expected accepted tokens) is at least this")
+    parser.add_argument("--suffix_global", type=int, default=0, help="Shared suffix tree of past responses: 0 off, -1 unlimited, N = last N requests")
 
     # Memory and batching configuration
     parser.add_argument("--block_sz", type=int, default=256, help="KV cache block size (see config.py: kvcache_block_size)")
@@ -61,7 +68,13 @@ def parse_arguments():
     parser.add_argument("--random", action="store_true", help="Use random tokens instead of dataset prompts")
     parser.add_argument("--prompt_offset", type=int, default=0, help="Skip first N prompts per dataset (for variance testing)")
     parser.add_argument("--all", action="store_true", help="Use numseqs from each dataset (union dataset with numseqs*4 total)")
+    parser.add_argument("--dump_outputs", type=str, default=None,
+                        help="Write one {dataset, prompt_ids, output_ids} JSON line per prompt (for suffix_replay.py)")
     parser.add_argument("--chat_template", action="store_true", help="Wrap dataset prompts in chat template before tokenizing")
+    parser.add_argument("--agent", type=str, choices=AGENT_CONFIGS, default=None,
+                        help="Use agent-workload prompts (message lists, rendered with the target's chat template)")
+    parser.add_argument("--agent_data", type=str, default=os.environ.get("SSD_AGENT_DATA", "jaxon3062/ssd-agent-workloads"),
+                        help="HF dataset repo id or local dir for --agent (env SSD_AGENT_DATA)")
 
     # Debugging and logging
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
@@ -93,6 +106,10 @@ def create_run_name(args):
     spec_mode_str = "spec" if args.spec else "normal"
     async_mode_str = "_async" if getattr(args, 'async', False) else ""
     jit_mode_str = "_jit" if args.backup == "jit" else ""
+    if args.suffix_draft != "off":
+        jit_mode_str += f"_sdraft{args.suffix_draft}{args.suffix_draft_min_score}"
+    if args.suffix:
+        jit_mode_str += f"_suffix{args.suffix_min_match}" + (f"_g{args.suffix_global}" if args.suffix_global else "")
     model_type = "llama" if args.llama else "qwen"
     example_str = "_example" if args.example else ""
     humaneval_str = "_humaneval" if args.humaneval else ""
@@ -101,7 +118,9 @@ def create_run_name(args):
     ultrafeedback_str = "_ultrafeedback" if args.ultrafeedback else ""
     random_str = "_random" if args.random else ""
     all_str = "_all" if args.all else ""
-    gsm_str = "_gsm" if not args.example and not args.humaneval and not args.alpaca and not args.c4 and not args.ultrafeedback and not args.random and not args.all else ""
+    gsm_str = "_gsm" if not args.example and not args.humaneval and not args.alpaca and not args.c4 and not args.ultrafeedback and not args.random and not args.all and not args.agent else ""
+    if args.agent:
+        all_str += f"_agent-{args.agent}"
     sampler_x_str = f"_sampler_x{args.x}" if args.x else ""
 
     temp_str = f"_temp{args.temp}"
@@ -130,6 +149,11 @@ def initialize_wandb(args, run_name):
             "speculative_decoding": args.spec,
             "async_speculative": getattr(args, 'async', False),
             "jit_speculative": args.backup == "jit",
+            "suffix_fanout": args.suffix,
+            "suffix_min_match_len": args.suffix_min_match,
+            "suffix_global_requests": args.suffix_global,
+            "suffix_draft": args.suffix_draft,
+            "suffix_draft_min_score": args.suffix_draft_min_score,
             "k": args.k if args.spec else None,
             "f": args.f,
             "fan_out_list": args.flh,
@@ -145,6 +169,7 @@ def initialize_wandb(args, run_name):
             "eager": args.eager,
             "example_mode": args.example,
             "humaneval_mode": args.humaneval,
+            "agent_config": args.agent,
             "alpaca_mode": args.alpaca,
             "c4_mode": args.c4,
             "ultrafeedback_mode": args.ultrafeedback,
@@ -173,6 +198,11 @@ def create_llm_kwargs(args, draft_path):
         max_model_len=args.max_model_len,
         sampler_x=args.x,
         jit_speculate=(args.backup == "jit"),
+        suffix_fanout=args.suffix,
+        suffix_min_match_len=args.suffix_min_match,
+        suffix_global_requests=args.suffix_global,
+        suffix_draft=args.suffix_draft,
+        suffix_draft_min_score=args.suffix_draft_min_score,
         max_steps=args.max_steps,
     )
 
@@ -217,6 +247,10 @@ def log_wandb_metrics(args, metrics, total_tokens, total_time, throughput, model
         if "accepted_suffix_lens_with_recovery" in metrics and metrics["accepted_suffix_lens_with_recovery"]:
             wandb_metrics["metrics_avg_accepted_suffix_lens_with_recovery"] = sum(metrics["accepted_suffix_lens_with_recovery"]) / len(metrics["accepted_suffix_lens_with_recovery"])
             wandb_metrics["metrics_accepted_suffix_lens_with_recovery_histogram"] = wandb.Histogram(metrics["accepted_suffix_lens_with_recovery"])
+
+        for k in ("suffix_draft_rows", "accepted_suffix_lens_on_suffix_draft", "accepted_suffix_lens_on_miss"):
+            if metrics.get(k):
+                wandb_metrics[f"metrics_avg_{k}"] = sum(metrics[k]) / len(metrics[k])
 
         if "accepted_suffix_lens_on_hit" in metrics and metrics["accepted_suffix_lens_on_hit"]:
             wandb_metrics["metrics_avg_accepted_suffix_lens_on_hit"] = sum(metrics["accepted_suffix_lens_on_hit"]) / len(metrics["accepted_suffix_lens_on_hit"])
@@ -347,6 +381,13 @@ def main():
             print(f"{'='*60}")
 
             outputs, total_time, metrics = run_benchmark(args, llm, prompts, cur_sampling_params)
+
+            if args.dump_outputs:
+                assert len(outputs) == len(prompts)
+                with open(args.dump_outputs, "w") as f:
+                    for prompt, output in zip(prompts, outputs):
+                        f.write(json.dumps({"dataset": args.agent or "all", "prompt_ids": prompt,
+                                            "output_ids": output["token_ids"][:args.output_len]}) + "\n")
 
             total_tokens = sum(sp.max_new_tokens for sp in cur_sampling_params)
             throughput = total_tokens / total_time

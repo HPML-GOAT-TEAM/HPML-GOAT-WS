@@ -29,12 +29,15 @@ METRICS = {
     "accepted_suffix_lens_with_recovery": [],
     "accepted_suffix_lens_on_hit": [],  # Only for cache hits in async mode
     "accepted_suffix_lens_on_miss": [],  # Only for cache misses in async mode
+    "suffix_draft_rows": [],  # Fraction of rows per step whose speculation came from the suffix tree
+    "accepted_suffix_lens_on_suffix_draft": [],  # Those rows only (excluded from on_hit / on_miss)
     "prefill_total_time": 0,
     "decode_total_time": 0,
     "prefill_total_tokens": 0,
     "decode_total_tokens": 0,
     "target_step_times": [],
     "target_verify_times": [],
+    "speculate_times": [],  # Per decode round: how long the target waited for its speculation
 }
 
 
@@ -222,7 +225,7 @@ class LLMEngine:
         print(
             f"Final Prefill Throughput: {int(avg_prefill_throughput)}tok/s", flush=True)
         print(
-            f"Final Decode Throughput: {int(avg_decode_throughput)}tok/s", flush=True)
+            f"Final Decode Throughput: {avg_decode_throughput:.2f}tok/s", flush=True)
 
         if self.config.speculate:
             ttl_accepted_with_recovery = sum(METRICS['accepted_suffix_lens_with_recovery'])
@@ -243,6 +246,18 @@ class LLMEngine:
             if self.config.draft_async:
                 print(
                     f"[metrics] Avg Cache Hits: {sum(METRICS['cache_hits']) / len(METRICS['cache_hits']):.2f}", flush=True)
+                if self.config.suffix_draft != "off" and METRICS['suffix_draft_rows']:
+                    print(f"[metrics] Avg Suffix Draft Rows: {sum(METRICS['suffix_draft_rows']) / len(METRICS['suffix_draft_rows']):.2f}", flush=True)
+                    lens = METRICS['accepted_suffix_lens_on_suffix_draft']
+                    if lens:
+                        print(f"[metrics] Avg Tokens per step on Suffix Draft: {sum(lens) / len(lens):.2f}", flush=True)
+                # How long the target waited per round, by where the speculation came from
+                waits = {}
+                for dt, hit, sfx in zip(METRICS['speculate_times'], METRICS['cache_hits'], METRICS['suffix_draft_rows']):
+                    label = 'Suffix Draft' if sfx == 1 else 'Cache Hit' if hit == 1 else 'Cache Miss'
+                    waits.setdefault(label, []).append(dt)
+                for label, ts in waits.items():
+                    print(f"[metrics] Avg wait for speculation on {label} (ms): {sum(ts) * 1000 / len(ts):.2f}", flush=True)
                 # Log separate metrics for cache hits
                 if METRICS['accepted_suffix_lens_on_hit']:
                     avg_suffix_len_on_hit = sum(

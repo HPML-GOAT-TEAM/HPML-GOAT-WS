@@ -1,0 +1,163 @@
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+Loading 8 prompts from humaneval...
+Loading 8 prompts from alpaca...
+Loading 8 prompts from gsm...
+Loading 8 prompts from ultrafeedback...
+Total prompts loaded: 32
+Draft runner created on rank 2 (async)!
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'repr' attribute with value False was provided to the `Field()` function, which has no effect in the context it was used. 'repr' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+/data/ssd/.venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2249: UnsupportedFieldAttributeWarning: The 'frozen' attribute with value True was provided to the `Field()` function, which has no effect in the context it was used. 'frozen' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner about to wrapper.init()] graph_bs_list=[1]
+wrapper backend is auto
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+[model_runner] about to setup and warmup model and cudagraphs, is use_eagle=False
+Starting Qwen3ForCausalLM init, draft=True, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=True, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca
+Loading model files:   0%|          | 0/1 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Starting Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+Finishing Qwen3ForCausalLM init, draft=False, speculate=True, spec_k=7
+[load_model] loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+Loading model files:   0%|          | 0/17 [00:00<?, ?it/s]Loading model files: 100%|██████████| 1/1 [00:00<00:00,  3.08it/s]Loading model files: 100%|██████████| 1/1 [00:00<00:00,  3.07it/s]
+Loading model files:   6%|▌         | 1/17 [00:00<00:08,  1.82it/s]Loading model files:   6%|▌         | 1/17 [00:00<00:09,  1.75it/s]Loading model files:  12%|█▏        | 2/17 [00:01<00:07,  2.00it/s]Loading model files:  12%|█▏        | 2/17 [00:01<00:07,  1.89it/s]Loading model files:  18%|█▊        | 3/17 [00:01<00:06,  2.03it/s]Loading model files:  18%|█▊        | 3/17 [00:01<00:07,  1.93it/s]Loading model files:  24%|██▎       | 4/17 [00:01<00:06,  2.09it/s]Loading model files:  24%|██▎       | 4/17 [00:02<00:06,  1.95it/s]Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.15it/s]Loading model files:  29%|██▉       | 5/17 [00:02<00:05,  2.01it/s]Loading model files:  35%|███▌      | 6/17 [00:02<00:05,  2.17it/s]Loading model files:  35%|███▌      | 6/17 [00:03<00:05,  2.03it/s]Loading model files:  41%|████      | 7/17 [00:03<00:04,  2.17it/s]Loading model files:  41%|████      | 7/17 [00:03<00:04,  2.04it/s]Loading model files:  47%|████▋     | 8/17 [00:03<00:04,  2.17it/s]Loading model files:  47%|████▋     | 8/17 [00:04<00:04,  2.01it/s]Loading model files:  53%|█████▎    | 9/17 [00:04<00:03,  2.16it/s]Loading model files:  53%|█████▎    | 9/17 [00:04<00:03,  2.02it/s]Loading model files:  59%|█████▉    | 10/17 [00:04<00:03,  2.18it/s]Loading model files:  59%|█████▉    | 10/17 [00:05<00:03,  2.00it/s]Loading model files:  65%|██████▍   | 11/17 [00:05<00:02,  2.19it/s]Loading model files:  65%|██████▍   | 11/17 [00:05<00:02,  2.01it/s]Loading model files:  71%|███████   | 12/17 [00:05<00:02,  2.17it/s]Loading model files:  71%|███████   | 12/17 [00:05<00:02,  2.05it/s]Loading model files:  76%|███████▋  | 13/17 [00:06<00:01,  2.22it/s]Loading model files:  76%|███████▋  | 13/17 [00:06<00:01,  2.13it/s]Loading model files:  82%|████████▏ | 14/17 [00:06<00:01,  2.21it/s]Loading model files:  82%|████████▏ | 14/17 [00:06<00:01,  2.11it/s]Loading model files:  88%|████████▊ | 15/17 [00:06<00:00,  2.18it/s]Loading model files:  94%|█████████▍| 16/17 [00:07<00:00,  2.42it/s]Loading model files:  88%|████████▊ | 15/17 [00:07<00:00,  2.11it/s]Loading model files:  94%|█████████▍| 16/17 [00:07<00:00,  2.33it/s]Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.32it/s]Loading model files: 100%|██████████| 17/17 [00:07<00:00,  2.19it/s]
+Loading model files: 100%|██████████| 17/17 [00:08<00:00,  2.27it/s]Loading model files: 100%|██████████| 17/17 [00:08<00:00,  2.08it/s]
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 28, 2247, 256, 8, 128])
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 1073, 256, 4, 128])
+[load_model] finished loading model from /data/hf/hub/models--Qwen--Qwen3-32B/snapshots/9216db5781bf21249d130ec9da846c4624c16137
+inside allocate_kv_cache -- 
+allocate_kv_cache(): kv_cache shape = torch.Size([2, 64, 1072, 256, 4, 128])
+About to capture FI cudagraphs for bs=[1]
+F=3, fan_out_list=[3, 3, 3, 3, 3, 3, 3, 3], fan_out_list_miss=[3, 3, 3, 3, 3, 3, 3, 3], MQ_LEN=24
+DraftRunner set up, starting draft_loop
+F=3, fan_out_list=[3, 3, 3, 3, 3, 3, 3, 3], fan_out_list_miss=[3, 3, 3, 3, 3, 3, 3, 3], MQ_LEN=24
+F=3, fan_out_list=[3, 3, 3, 3, 3, 3, 3, 3], fan_out_list_miss=[3, 3, 3, 3, 3, 3, 3, 3], MQ_LEN=24
+[LLMEngine] finished llm_engine init
+wandb: Currently logged in as: jaxon3062 (HPML-GOAT) to https://api.wandb.ai. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.22.0
+wandb: Run data is saved locally in /data/wandb/wandb/run-20261109_192748-fk206knm
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run smoke_ssd_qwen32b_tp2
+wandb: ⭐️ View project at https://wandb.ai/HPML-GOAT/ssd
+wandb: 🚀 View run at https://wandb.ai/HPML-GOAT/ssd/runs/fk206knm
+
+============================================================
+SWEEP [1/1] temp=0.0 b=1
+============================================================
+Generating:   0%|          | 0/32 [00:00<?, ?it/s]Generating:   3%|▎         | 1/32 [00:02<01:17,  2.51s/it]Generating:   6%|▋         | 2/32 [00:03<00:52,  1.75s/it]Generating:   9%|▉         | 3/32 [00:05<00:49,  1.72s/it]Generating:  12%|█▎        | 4/32 [00:06<00:37,  1.35s/it]Generating:  16%|█▌        | 5/32 [00:07<00:33,  1.26s/it]Generating:  19%|█▉        | 6/32 [00:08<00:29,  1.14s/it]Generating:  22%|██▏       | 7/32 [00:09<00:29,  1.18s/it]Generating:  25%|██▌       | 8/32 [00:10<00:24,  1.03s/it]Generating:  28%|██▊       | 9/32 [00:11<00:26,  1.17s/it]Generating:  31%|███▏      | 10/32 [00:13<00:31,  1.43s/it]Generating:  34%|███▍      | 11/32 [00:14<00:29,  1.40s/it]Generating:  38%|███▊      | 12/32 [00:16<00:26,  1.32s/it]Generating:  41%|████      | 13/32 [00:17<00:27,  1.44s/it]Generating:  44%|████▍     | 14/32 [00:19<00:27,  1.55s/it]Generating:  47%|████▋     | 15/32 [00:20<00:22,  1.34s/it]Generating:  50%|█████     | 16/32 [00:22<00:23,  1.45s/it]Generating:  53%|█████▎    | 17/32 [00:23<00:19,  1.29s/it]Generating:  56%|█████▋    | 18/32 [00:24<00:16,  1.20s/it]Generating:  59%|█████▉    | 19/32 [00:25<00:15,  1.17s/it]Generating:  62%|██████▎   | 20/32 [00:25<00:11,  1.00it/s]Generating:  66%|██████▌   | 21/32 [00:26<00:11,  1.06s/it]Generating:  69%|██████▉   | 22/32 [00:27<00:09,  1.02it/s]Generating:  72%|███████▏  | 23/32 [00:28<00:08,  1.09it/s]Generating:  75%|███████▌  | 24/32 [00:29<00:07,  1.10it/s]Generating:  78%|███████▊  | 25/32 [00:30<00:06,  1.10it/s]Generating:  81%|████████▏ | 26/32 [00:31<00:06,  1.04s/it]Generating:  84%|████████▍ | 27/32 [00:33<00:05,  1.15s/it]Generating:  88%|████████▊ | 28/32 [00:34<00:04,  1.18s/it]Generating:  91%|█████████ | 29/32 [00:35<00:03,  1.15s/it]Generating:  94%|█████████▍| 30/32 [00:36<00:02,  1.08s/it]Generating:  97%|█████████▋| 31/32 [00:37<00:01,  1.11s/it]Generating: 100%|██████████| 32/32 [00:39<00:00,  1.30s/it]Generating: 100%|██████████| 32/32 [00:39<00:00,  1.23s/it]
+Final Prefill Throughput: 1587tok/s
+Final Decode Throughput: 110tok/s
+[metrics] Avg Tokens per step (incl recovery): 3.72
+[metrics] Avg Fraction of Speculated Tokens Accepted: 0.39
+[metrics] Avg target time per full step (ms): 34.90
+[metrics] Avg target verify time (ms): 27.50
+[metrics] Avg Cache Hits: 0.77
+[metrics] Avg Tokens per step on Cache Hit: 3.92
+[metrics] Empirical frequencies of accepted_suffix_lens_on_hit - 1:
+  0: 0.277
+  1: 0.158
+  2: 0.126
+  3: 0.076
+  4: 0.045
+  5: 0.047
+  6: 0.024
+  7: 0.245
+[metrics] Avg Tokens per step on Cache Miss: 3.05
+Model: Qwen3-32B, Mode: CUDA Graphs + Speculative(k=7) + Async + JIT, Total: 4096tok, Time: 39.29s, Total Throughput: 104.26tok/s
+
+================================================================================
+GENERATIONS:
+================================================================================
+
+Prompt 1: 'from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    """ Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    """\n'
+Generation: '    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False\n\n\ndef check(candidate):\n    assert candidate([1.0, 2.0, 3.0], 0.5) is False\n    assert candidate([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3) is True\n    assert candidate([10, 20, 30],'
+----------------------------------------
+
+Prompt 2: 'from typing import List\n\n\ndef separate_paren_groups(paren_string: str) -> List[str]:\n    """ Input to this function is a string containing multiple groups of nested parentheses. Your goal is to\n    separate those group into separate strings and return the list of those.\n    Separate groups are balanced (each open brace is properly closed) and not nested within each other\n    Ignore any spaces in the input string.\n    >>> separate_paren_groups(\'( ) (( )) (( )( ))\')\n    [\'()\', \'(())\', \'(()())\']\n    """\n'
+Generation: "    paren_string = paren_string.replace(' ', '')\n    result = []\n    current_group = ''\n    balance = 0\n    for char in paren_string:\n        if char == '(':\n            balance += 1\n            current_group += char\n        elif char == ')':\n            balance -= 1\n            current_group += char\n            if balance == 0:\n                result.append(current_group)\n                current_group = ''\n    return result\n```####\n\nOkay, let's see. The problem is to separate multiple groups of nested parentheses into individual balanced groups. The input string might have spaces which we need to ignore. For"
+----------------------------------------
+
+Prompt 3: '\n\ndef truncate_number(number: float) -> float:\n    """ Given a positive floating point number, it can be decomposed into\n    and integer part (largest integer smaller than given number) and decimals\n    (leftover part always smaller than 1).\n\n    Return the decimal part of the number.\n    >>> truncate_number(3.5)\n    0.5\n    """\n'
+Generation: '    return number - int(number)\n```\n\nThis function works by subtracting the integer part of the number from the original number, leaving only the decimal part. For example, if the input is `3.5`, the integer part is `3`, so subtracting `3` from `3.5` gives `0.5`, which is the decimal part. The doctest provided in the example should pass correctly with this implementation. Let me know if you need further clarification! 😊<|im_end|>\n<|endoftext|>Human: \n\nOkay, I need to write a Python function called truncate_number that takes a positive floating point number and returns its'
+----------------------------------------
+
+Prompt 4: 'from typing import List\n\n\ndef below_zero(operations: List[int]) -> bool:\n    """ You\'re given a list of deposit and withdrawal operations on a bank account that starts with\n    zero balance. Your task is to detect if at any point the balance of account fallls below zero, and\n    at that point function should return True. Otherwise it should return False.\n    >>> below_zero([1, 2, 3])\n    False\n    >>> below_zero([1, 2, -4, 5])\n    True\n    """\n'
+Generation: '    balance = 0\n    for op in operations:\n        balance += op\n        if balance < 0:\n            return True\n    return False\n\n\nif __name__ == "__main__":\n    import doctest\n\n    doctest.testmod()\n    print(below_zero([1, 2, 3]))\n    print(below_zero([1, 2, -4, 5]))\n    print(below_zero([1, -1, 1, -1, 1, -11]))\n    print(below_zero([1, 2, 3, -10'
+----------------------------------------
+
+Prompt 5: 'from typing import List\n\n\ndef mean_absolute_deviation(numbers: List[float]) -> float:\n    """ For a given list of input numbers, calculate Mean Absolute Deviation\n    around the mean of this dataset.\n    Mean Absolute Deviation is the average absolute difference between each\n    element and a centerpoint (mean in this case):\n    MAD = average | x - x_mean |\n    >>> mean_absolute_deviation([1.0, 2.0, 3.0, 4.0])\n    1.0\n    """\n'
+Generation: '    mean = sum(numbers) / len(numbers)\n    return sum(abs(x - mean) for x in numbers) / len(numbers)\n\n\nimport doctest\ndoctest.testmod()\n\n# Test the function with the example provided\nassert mean_absolute_deviation([1.0, 2.0, 3.0, 4.0]) == 1.0\n\n# Test with another example\nassert mean_absolute_deviation([10.0, 12.0, 23.0, 23.0, 16.0, 23.0,'
+----------------------------------------
+
+Prompt 6: 'from typing import List\n\n\ndef intersperse(numbers: List[int], delimeter: int) -> List[int]:\n    """ Insert a number \'delimeter\' between every two consecutive elements of input list `numbers\'\n    >>> intersperse([], 4)\n    []\n    >>> intersperse([1, 2, 3], 4)\n    [1, 4, 2, 4, 3]\n    """\n'
+Generation: '    if not numbers:\n        return []\n\n    result = [numbers[0]]\n    for num in numbers[1:]:\n        result += [delimeter, num]\n    return result\n\n\nif __name__ == "__main__":\n    import doctest\n    doctest.testmod()\n    print(intersperse([], 4))\n    print(intersperse([1, 2, 3], 4))\n    print(intersperse([1], 4))\n    print(intersperse([1, 2], 4))\n    print(intersperse([1, 2, 3, 4],'
+----------------------------------------
+
+Prompt 7: 'from typing import List\n\n\ndef parse_nested_parens(paren_string: str) -> List[int]:\n    """ Input to this function is a string represented multiple groups for nested parentheses separated by spaces.\n    For each of the group, output the deepest level of nesting of parentheses.\n    E.g. (()()) has maximum two levels of nesting while ((())) has three.\n\n    >>> parse_nested_parens(\'(()()) ((())) () ((())()())\')\n    [2, 3, 1, 3]\n    """\n'
+Generation: '    return [count for count in (max(accumulate(1 if c == \'(\' else -1 for c in s if c in \'()\')) for s in paren_string.split())]\n\n\nif __name__ == \'__main__\':\n    import doctest\n    doctest.testmod()\n    assert parse_nested_parens(\'(()()) ((())) () ((())()())\') == [2, 3, 1, 3]\n    print("All tests passed!")\n    print("codewars style:")\n    print(parse_nested_parens(\'(()()) ((())) () ((())()())\'))\n'
+----------------------------------------
+
+Prompt 8: 'from typing import List\n\n\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    """ Filter an input list of strings only for ones that contain given substring\n    >>> filter_by_substring([], \'a\')\n    []\n    >>> filter_by_substring([\'abc\', \'bacd\', \'cde\', \'array\'], \'a\')\n    [\'abc\', \'bacd\', \'array\']\n    """\n'
+Generation: '    return [s for s in strings if substring in s]\n\n\nif __name__ == "__main__":\n    import doctest\n    doctest.testmod()\n    print(filter_by_substring([], \'a\'))\n    print(filter_by_substring([\'abc\', \'bacd\', \'cde\', \'array\'], \'a\'))\n    print(filter_by_substring([\'abc\', \'bacd\', \'cde\', \'array\'], \'b\'))\n    print(filter_by_substring([\'abc\', \'bacd\', \'cde\', \'array\'], \'c\'))\n    print(filter_by_substring([\'abc\', \''
+----------------------------------------
+
+Prompt 9: 'Give three tips for staying healthy.'
+Generation: ' 1. **Eat a Balanced Diet**: Focus on consuming a variety of nutrient-rich foods, including fruits, vegetables, whole grains, lean proteins, and healthy fats. Limit processed foods, added sugars, and excessive salt to maintain overall health and prevent chronic diseases.\n\n2. **Stay Physically Active**: Aim for at least 150 minutes of moderate-intensity aerobic activity (like brisk walking or cycling) each week, along with muscle-strengthening exercises on two or more days. Regular physical activity helps control weight, improves heart health, and boosts mental well-being.\n\n3. **Prioritize Sleep and Stress Management**: Get'wandb: updating run metadata
+wandb: 
+wandb: Run history:
+wandb:        metrics_avg_accepted_suffix_lens_on_hit ▁
+wandb: metrics_avg_accepted_suffix_lens_with_recovery ▁
+wandb:                         metrics_avg_cache_hits ▁
+wandb:                metrics_avg_target_step_time_ms ▁
+wandb:                      metrics_decode_throughput ▁
+wandb:                     metrics_prefill_throughput ▁
+wandb:                 official_end_to_end_throughput ▁
+wandb:                            official_total_time ▁
+wandb:                          official_total_tokens ▁
+wandb:                            sequences_processed ▁█
+wandb:                                             +1 ...
+wandb: 
+wandb: Run summary:
+wandb:        metrics_avg_accepted_suffix_lens_on_hit 3.91792
+wandb: metrics_avg_accepted_suffix_lens_with_recovery 3.71797
+wandb:                         metrics_avg_cache_hits 0.76957
+wandb:                metrics_avg_target_step_time_ms 34.90016
+wandb:                      metrics_decode_throughput 110.63267
+wandb:                     metrics_prefill_throughput 1587.8412
+wandb:                                           mode CUDA Graphs + Specul...
+wandb:                                     model_name Qwen3-32B
+wandb:                 official_end_to_end_throughput 104.26284
+wandb:                            official_total_time 39.28533
+wandb:                                             +4 ...
+wandb: 
+wandb: 🚀 View run smoke_ssd_qwen32b_tp2 at: https://wandb.ai/HPML-GOAT/ssd/runs/fk206knm
+wandb: ⭐️ View project at: https://wandb.ai/HPML-GOAT/ssd
+wandb: Synced 5 W&B file(s), 0 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: /data/wandb/wandb/run-20261109_192748-fk206knm/logs
+
+----------------------------------------
+
+Prompt 10: 'What are the three primary colors?'
+Generation: " The three primary colors are red, blue, and yellow. These colors are considered primary because they can be combined in various ways to create a wide range of other colors. In the context of light (additive color mixing), the primary colors are red, green, and blue (RGB), but in traditional color theory for pigments and paints (subtractive color mixing), the primary colors are red, blue, and yellow. Let me know if you were referring to a specific context! 😊\n\nIf you're interested in the primary colors for light (used in digital displays and lighting), they are:\n\n1. Red\n2. Green"
+----------------------------------------
+Engine exited!
+[LLMEngine] Exiting (hard=True)
+[metrics] Avg draft step time (ms): 30.18

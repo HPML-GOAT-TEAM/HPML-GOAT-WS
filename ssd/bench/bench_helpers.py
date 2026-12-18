@@ -193,13 +193,44 @@ def load_dataset_token_ids(
         return None
 
 
+AGENT_CONFIGS = ["openhands", "swe_agent", "apigen_mt", "hermes_fc", "agentinstruct_os_db"]
+
+
+def load_agent_token_ids(config: str, source: str, num_prompts: int, max_prompt_len: int,
+                         model_path: str) -> List[List[int]]:
+    """Agent-workload prompts (bench/build_agent_dataset.py): each row's message list rendered
+    with the target's own chat template, thinking off. source: an HF dataset repo id or a local copy of it.
+    Prompts longer than max_prompt_len are skipped (reported), so every run fits the context."""
+    import pyarrow.parquet as pq
+    rel = f"{config}/test-00000-of-00001.parquet"
+    if os.path.isdir(source):
+        path = os.path.join(source, rel)
+    else:
+        from huggingface_hub import hf_hub_download
+        path = hf_hub_download(source, rel, repo_type="dataset")
+    tokenizer = AutoTokenizer.from_pretrained(model_path)
+    prompts = []
+    for msgs in pq.read_table(path, columns=["messages"]).column(0).to_pylist()[:num_prompts]:
+        # enable_thinking=False: Qwen3 answers directly, like the recorded agents; other templates ignore it
+        text = tokenizer.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False, enable_thinking=False)
+        prompts.append(tokenizer.encode(text, add_special_tokens=False))  # template already has BOS
+    kept = [p for p in prompts if len(p) <= max_prompt_len]
+    if len(kept) < len(prompts):
+        print(f"[agent] {config}: skipped {len(prompts) - len(kept)} of {len(prompts)} prompts "
+              f"longer than {max_prompt_len} tokens (--max_model_len minus --output_len and the SSD lookahead)")
+    assert kept, f"{config}: no prompt fits; raise --max_model_len"
+    return kept
+
+
 def load_all_dataset_token_ids(
     model_path: str,
     num_prompts_per_dataset: int,
     input_len: int,
     use_chat_template: bool = False,
+    offset: int = 0,
 ) -> List[List[int]]:
-    """Load tokenized prompts from a union of datasets, falling back to random when needed."""
+    """Load tokenized prompts from a union of datasets, falling back to random when needed.
+    offset: skip the first N prompts of each dataset (held-out evaluation)."""
     datasets = ["humaneval", "alpaca", "gsm", "ultrafeedback"]
     all_prompts: List[List[int]] = []
 
@@ -207,10 +238,10 @@ def load_all_dataset_token_ids(
         print(
             f"Loading {num_prompts_per_dataset} prompts from {dataset_name}...")
         dataset_prompts = load_dataset_token_ids(
-            dataset_name, model_path, num_prompts_per_dataset, input_len,
+            dataset_name, model_path, offset + num_prompts_per_dataset, input_len,
             use_chat_template=use_chat_template)
         if dataset_prompts is not None:
-            all_prompts.extend(dataset_prompts)
+            all_prompts.extend(dataset_prompts[offset:])
         else:
             print(
                 f"Failed to load {dataset_name}, adding random tokens instead")
@@ -251,6 +282,17 @@ def generate_benchmark_inputs(
         string_prompts = selected_prompts
         return string_prompts, None, selected_prompts
 
+    if getattr(args, "agent", None):
+        # The scheduler also reserves a lookahead past the sequence each step (scheduler.py,
+        # compute_megaspec_lookahead); a prompt without room for it is preempted forever.
+        k = args.k
+        if getattr(args, "async", False):
+            lookahead = k + 1 + k * (sum(args.flh) if args.flh else args.f * (k + 1))
+        else:
+            lookahead = k + 1 if args.spec else 1
+        return None, load_agent_token_ids(args.agent, args.agent_data, args.numseqs,
+                                          args.max_model_len - args.output_len - lookahead, model_path), None
+
     if getattr(args, "random", False):
         prompt_token_ids = [[randint(0, 10000) for _ in range(
             args.input_len)] for _ in range(args.numseqs)]
@@ -261,7 +303,7 @@ def generate_benchmark_inputs(
     if getattr(args, "all", False):
         token_ids = load_all_dataset_token_ids(
             model_path, args.numseqs, args.input_len,
-            use_chat_template=use_chat_template)
+            use_chat_template=use_chat_template, offset=getattr(args, "prompt_offset", 0))
         if not token_ids:
             print("Warning: All dataset loading failed, falling back to random tokens")
             token_ids = [[randint(0, 10000) for _ in range(

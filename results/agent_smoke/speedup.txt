@@ -1,0 +1,2 @@
+workload                 fanout/base   sdraft/base
+agentinstruct_os_db            1.018         1.062

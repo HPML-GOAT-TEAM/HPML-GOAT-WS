@@ -1,0 +1,2 @@
+workload,mode,numseqs,output_len,decode_tok_s,tokens_per_step,accept_frac,cache_hits,suffix_draft_rows
+apigen_mt,base,40,512,116,4.46,0.49,0.75,

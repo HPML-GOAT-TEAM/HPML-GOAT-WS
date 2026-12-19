@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SSD methods at a glance</title>
+<style>
+  html,body{margin:0;height:100%;background:#111418;}
+  body{display:flex;align-items:center;justify-content:center;}
+  canvas{width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;display:block;cursor:pointer;}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Looping animation comparing autoregressive decoding, speculative decoding, speculative speculative decoding (SSD), SSD fan-out allocation policies, the hit-rate cost model, and suffix decoding inside SSD, with measured throughput on Qwen3-32B and A100 GPUs."></canvas>
+<script>
+// Each scene is a pure function of its local time t (seconds), so the loop, seeking and pausing are trivial.
+// Space or click: pause. Click the bottom bar: seek. URL #t=40 starts at 40 s.
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 1600, H = 900;
+function fit() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+addEventListener('resize', fit); fit();
+
+const C = { bg:'#111418', white:'#ECECEC', grey:'#8A8F98', dim:'#3A3F47', blue:'#58C4DD', teal:'#5CD0B3',
+  green:'#83C167', yellow:'#F4D345', gold:'#F0AC5F', red:'#FC6255', purple:'#A37BD1' };
+const SERIF = '"CMU Serif","Latin Modern Roman","Computer Modern Serif",Georgia,"Times New Roman",serif';
+const MONO = '"CMU Typewriter Text",Menlo,Consolas,monospace';
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const P = (t, a, b) => ease((t - a) / (b - a));
+const lerp = (a, b, u) => a + (b - a) * u;
+
+// ---------- drawing helpers ----------
+function T(s, x, y, o = {}) {
+  const sz = o.size || 30, u = o.u ?? 1;
+  if (u <= 0) return;
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1;
+  ctx.font = `${o.italic ? 'italic ' : ''}${sz}px ${o.mono ? MONO : SERIF}`;
+  ctx.fillStyle = o.color || C.white; ctx.textAlign = o.align || 'left'; ctx.textBaseline = 'middle';
+  if (u < 1) { // "write" reveal, left to right
+    const w = ctx.measureText(s).width, x0 = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x;
+    ctx.beginPath(); ctx.rect(x0 - 4, y - sz, (w + 8) * u, sz * 2); ctx.clip(); ctx.globalAlpha *= clamp(u * 2.5);
+  }
+  ctx.fillText(s, x, y); ctx.restore();
+}
+function tw(s, sz, mono) { ctx.font = `${sz}px ${mono ? MONO : SERIF}`; return ctx.measureText(s).width; }
+function R(x, y, w, h, o = {}) {
+  if (w <= 0 || h <= 0) return;
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1; ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(o.r ?? 6, w / 2, h / 2));
+  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+  if (o.stroke) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.lw || 2; if (o.dash) ctx.setLineDash(o.dash); ctx.stroke(); }
+  ctx.restore();
+}
+function hatch(x, y, w, h, color, alpha = 1) {
+  if (w <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha * .5; ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  for (let i = -h; i < w; i += 12) { ctx.beginPath(); ctx.moveTo(x + i, y + h); ctx.lineTo(x + i + h, y); ctx.stroke(); }
+  ctx.restore(); R(x, y, w, h, { stroke: color, alpha: alpha * .6, lw: 1.5, r: 3 });
+}
+function line(x1, y1, x2, y2, o = {}) {
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1; ctx.strokeStyle = o.color || C.white; ctx.lineWidth = o.lw || 2;
+  if (o.dash) ctx.setLineDash(o.dash); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+}
+function dot(x, y, r, o = {}) {
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1; ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+  if (o.stroke) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.lw || 2; ctx.stroke(); }
+  ctx.restore();
+}
+function header(t, title, sub) {
+  T(title, 80, 70, { size: 46, u: P(t, .2, 1.2) });
+  if (sub) T(sub, 80, 122, { size: 25, color: C.grey, u: P(t, .6, 1.8) });
+}
+function tokW(s) { return tw(s, 22, true) + 18; }
+function tok(s, x, y, o = {}) { // token box; returns its width
+  const w = tokW(s);
+  ctx.save(); ctx.globalAlpha *= o.alpha ?? 1; ctx.translate(x + w / 2, y); const sc = o.scale ?? 1; ctx.scale(sc, sc);
+  R(-w / 2, -20, w, 40, { fill: o.fill, stroke: o.stroke || C.grey, dash: o.dash });
+  T(s, 0, 1, { size: 22, mono: true, align: 'center', color: o.color || C.white });
+  if (o.strike) line(-w / 2 + 4, 0, w / 2 - 4, 0, { color: C.red, lw: 3 });
+  ctx.restore(); return w;
+}
+function stat(x, y, big, small, a) {
+  T(big, x, y, { size: 46, color: C.yellow, align: 'right', alpha: a });
+  T(small, x, y + 42, { size: 20, color: C.grey, align: 'right', alpha: a });
+}
+// timeline lanes: time in simulated ms, drawn up to the current sim time `now`
+function laneLabel(name, sub, y, a) { T(name, 80, y - 9, { size: 26, alpha: a }); T(sub, 80, y + 18, { size: 17, color: C.grey, alpha: a }); }
+function seg(tx, y, h, a, b, now, o) {
+  if (now <= a) return;
+  const x1 = tx(a), x2 = tx(Math.min(b, now));
+  if (o.hatch) hatch(x1, y - h / 2, x2 - x1, h, o.color); else R(x1, y - h / 2, x2 - x1, h, { fill: o.color, alpha: .9, r: 4 });
+  if (o.label && now >= b && tw(o.label, 18) < x2 - x1 - 6)
+    T(o.label, (x1 + x2) / 2, y, { size: 18, align: 'center', color: o.lc || C.bg, alpha: clamp((now - b) / 3) });
+}
+function axis(tx, span, y, step, a) {
+  line(tx(0), y, tx(span), y, { color: C.dim, alpha: a });
+  for (let m = 0; m <= span; m += step) { line(tx(m), y, tx(m), y + 7, { color: C.dim, alpha: a }); T(m + ' ms', tx(m), y + 22, { size: 15, color: C.grey, align: 'center', alpha: a }); }
+}
+function cursor(tx, now, span, y1, y2) { if (now > 0 && now < span) line(tx(now), y1, tx(now), y2, { color: C.white, alpha: .45, lw: 1.5 }); }
+function legend(items, x, y, a) {
+  for (const [label, color] of items) { R(x, y - 8, 16, 16, { stroke: color, fill: color + '33', alpha: a, r: 3 }); T(label, x + 24, y, { size: 18, color: C.grey, alpha: a }); x += 34 + tw(label, 18); }
+}
+
+// ---------- data (measured, from Final-report-workspace/report Table I-III unless noted) ----------
+const AR_T = ['def', 'fib(n):', 'if', 'n', '<', '2:', 'return', 'n', 'return', 'fib(n-1)'];
+const SD_R = [ // illustrative rounds, K = 5
+  { d: ['The', 'cat', 'sat', 'in', 'a'], acc: 3, bonus: 'on' },
+  { d: ['the', 'mat', 'and', 'watched', 'the'], acc: 5, bonus: 'rain' },
+  { d: ['falls', 'from', 'the', 'dark', 'sky'], acc: 0, bonus: 'fall' },
+  { d: ['on', 'the', 'quiet', 'road', 'outside'], acc: 3, bonus: 'street' },
+];
+const HIT_W = 2.1, MISS_W = 20.8, VER = 28; // ms: wait on hit / miss, target verify
+const SSD_S = (() => { let s = 0; return [{ k: 2, j: 0 }, { k: 7, j: 1 }, { k: 4, j: -1 }, { k: 7, j: 0 }, { k: 1, j: 2 }].map(o => {
+  const r = { ...o, vs: s, ve: s + VER, hit: o.j >= 0 }; r.w = r.hit ? HIT_W : MISS_W; s = r.ve + r.w; return r; }); })();
+const POL = [
+  { n: 'accept-only', s: '≈ PEARL / AMUSD: only "all accepted"', L: [0, 0, 0, 0, 0, 0, 0, 24], hit: .20, tps: 81.4 },
+  { n: 'one branch', s: '≈ SpecBranch: one branch point', L: [12, 0, 0, 0, 0, 0, 0, 12], hit: .45, tps: 91.1 },
+  { n: 'uniform F=3', s: 'SSD as published, F = 3 everywhere', L: [3, 3, 3, 3, 3, 3, 3, 3], hit: .74, tps: 105.0 },
+  { n: 'geometric', s: "SSD paper's geometric shape", L: [4, 4, 3, 3, 2, 2, 2, 4], hit: .76, tps: 106.0 },
+  { n: 'static DP', s: 'DP fit on offline-replayed draft ranks', L: [6, 5, 3, 3, 2, 2, 1, 2], hit: .77, tps: 107.0 },
+];
+const PTS = [['accept-only', .20, 17.0], ['one branch', .45, 12.3], ['', .52, 10.7], ['', .66, 8.9], ['', .70, 8.3],
+  ['uniform', .74, 6.8], ['', .74, 7.1], ['', .76, 6.5], ['static DP', .77, 6.3], ['', .79, 6.3]];
+const CLIFF = [['', .81, 11.0], ['F=5, 6', .83, 11.0]];
+const SWEEP = [[94.6, .52, 34.3], [99.5, .66, 34.0], [105.0, .74, 32.0], [106.2, .79, 31.6], [93.4, .81, 35.5], [93.7, .83, 35.3]]; // tok/s, hit, draft step ms
+// gain[k][j] (% of 3,352 calibration rounds) for draft ranks j = 1..8, recomputed with gain_matrix() from
+// HPML-GOAT-WS origin/alternative-fanout-strategy artifacts/full_20261218_153656 (prompt-disjoint split, seed 17)
+const GAIN = [[12.35, 4.74, 2.68, 1.91, 1.25, 0.75, 0.54, 0.39], [7.61, 3.07, 1.58, 1.52, 0.66, 0.51, 0.27, 0.33],
+  [5.64, 2.18, 0.92, 0.75, 0.36, 0.3, 0.21, 0.18], [3.55, 1.07, 0.63, 0.42, 0.27, 0.27, 0.18, 0.24],
+  [2.39, 0.98, 0.45, 0.15, 0.27, 0.09, 0.0, 0.12], [2.39, 0.66, 0.54, 0.21, 0.0, 0.06, 0.06, 0.06],
+  [1.58, 0.69, 0.21, 0.09, 0.06, 0.06, 0.21, 0.0], [15.81, 1.25, 0.48, 0.24, 0.03, 0.09, 0.03, 0.03]];
+const EDP = [6, 5, 4, 2, 2, 1, 2, 2];
+const STATIC = [6, 5, 3, 3, 2, 2, 1, 2];
+const cover = L => L.reduce((s, f, k) => s + GAIN[k].slice(0, f).reduce((a, b) => a + b, 0), 0); // % of calibration rounds hit
+console.assert(Math.abs(cover(EDP) - 77.32) < .01 && Math.abs(cover([3, 3, 3, 3, 3, 3, 3, 3]) - 73.45) < .01, 'GAIN/EDP mismatch');
+const HELD = [['uniform', .7384, C.grey], ['geometric', .7569, C.grey], ['static DP', .7652, C.teal], ['empirical DP', .7699, C.yellow]];
+// GPU, 128-token outputs, first 8 eval prompts per dataset, 3 reps: [mean, min, max] tok/s (Table I, lower block)
+const GPU128 = [['uniform', 98.5, 98.5, 98.6, C.grey], ['geometric', 99.6, 99.4, 99.8, C.grey], ['static DP', 100.4, 100.3, 100.5, C.teal], ['empirical DP', 100.1, 100.0, 100.2, C.yellow]];
+const CTX = ['Thought:', 'check', 'weather', '→', '{"name":', '"get_weather",', '"city":', '"Paris"}', '→', 'sunny'];
+const NOW = ['Thought:', 'and', 'tomorrow?', '→', '{"name":', '"get_weather",', '"city":'];
+// [label, mean, min, max, color, tok/s per GPU]; min/max over repetitions (HPML-GOAT-WS/results/policy/results.csv)
+const SUM = [
+  ['AR', 37.6, 37.52, 37.59, C.grey, '18.8'], ['SD, K = 5', 73.1, 73.10, 73.19, C.blue, '36.6'], ['SD, K = 7', 71.1, 71.02, 71.11, C.blue, '35.5'],
+  ['accept-only (PEARL-like)', 81.4, 81.23, 81.60, C.purple, '27.1'], ['one branch (SpecBranch-like)', 91.1, 90.93, 91.14, C.purple, '30.4'],
+  ['SSD + suffix on a miss', 104.4, 104.39, 104.47, C.gold, '34.8'], ['SSD uniform F=3', 105.0, 104.67, 105.28, C.teal, '35.0'],
+  ['SSD geometric', 106.0, 105.60, 106.30, C.green, '35.3'], ['SSD static DP', 107.0, 106.79, 107.22, C.green, '35.7'],
+];
+
+// ---------- scenes ----------
+const scenes = [
+{ name: 'Intro', dur: 7, draw(t) {
+  T('Speculative Speculative Decoding', 800, 320, { size: 72, align: 'center', u: P(t, .3, 1.8) });
+  T('the methods we tried, at a glance', 800, 400, { size: 36, color: C.blue, align: 'center', u: P(t, 1.2, 2.4), italic: true });
+  T('Qwen3-32B target · Qwen3-0.6B draft · A100 80 GB · batch 1 · greedy', 800, 480, { size: 23, color: C.grey, align: 'center', alpha: P(t, 2.2, 3.2) });
+  T('All throughputs are measured on GPU; timelines are illustrative rounds built from measured averages.', 800, 530, { size: 19, color: C.grey, align: 'center', alpha: P(t, 2.8, 3.8) });
+}},
+{ name: 'AR', dur: 10, draw(t) {
+  header(t, '1 · Autoregressive decoding', 'One full pass of the big model gives one token.');
+  const X0 = 300, X1 = 1500, span = 270, tx = m => X0 + m * (X1 - X0) / span, now = lerp(0, span, clamp((t - 1.6) / 7)), a = P(t, .8, 1.6);
+  laneLabel('Target', 'Qwen3-32B · 2 GPUs', 300, a); axis(tx, span, 345, 50, a);
+  for (let i = 0; i < 10; i++) seg(tx, 300, 56, i * 27, i * 27 + 26, now, { color: C.blue, label: 'forward' });
+  cursor(tx, now, span, 255, 345);
+  T('output', 80, 470, { size: 20, color: C.grey, alpha: a });
+  let x = 80;
+  for (let i = 0; i < 10; i++) { const te = i * 27 + 26; if (now < te) break; const u = clamp((now - te) / 8);
+    x += tok(AR_T[i], x, 525, { fill: '#18262d', stroke: C.blue, scale: lerp(.6, 1, ease(u)), alpha: u }) + 8; }
+  T('1 token per forward ≈ 27 ms', 80, 640, { size: 26, u: P(t, 4, 5) });
+  stat(1520, 700, '37.6 tok/s', 'measured · 2 GPUs (TP = 2)', P(t, 8.4, 9.2));
+}},
+{ name: 'SD', dur: 13, draw(t) {
+  header(t, '2 · Speculative decoding (SD)', 'A small draft guesses K = 5 tokens; the target checks all of them in one pass.');
+  const X0 = 300, X1 = 1500, span = 210, tx = m => X0 + m * (X1 - X0) / span, now = lerp(0, span, clamp((t - 2) / 9)), a = P(t, 1, 1.8);
+  const DS = 4.4, RD = 5 * DS + 29.3;
+  laneLabel('Draft', 'Qwen3-0.6B', 250, a); laneLabel('Target', 'Qwen3-32B', 345, a); axis(tx, span, 390, 50, a);
+  SD_R.forEach((r, ri) => { const s = ri * RD, ve = s + RD;
+    for (let i = 0; i < 5; i++) seg(tx, 250, 46, s + i * DS, s + (i + 1) * DS - .5, now, { color: C.purple });
+    seg(tx, 250, 46, s + 5 * DS, ve, now, { hatch: 1, color: C.grey, label: 'idle', lc: C.grey });
+    seg(tx, 345, 46, s, s + 5 * DS, now, { hatch: 1, color: C.grey, label: 'idle', lc: C.grey });
+    seg(tx, 345, 46, s + 5 * DS, ve - .6, now, { color: C.blue, label: 'verify 5' });
+  });
+  cursor(tx, now, span, 215, 375);
+  T('output', 80, 480, { size: 20, color: C.grey, alpha: a });
+  let x = 80; const y = 530;
+  for (let ri = 0; ri < SD_R.length; ri++) {
+    const r = SD_R[ri], s = ri * RD, ve = s + RD; if (now < s) break;
+    if (now < ve) { // drafted, not yet checked
+      for (let i = 0; i < 5; i++) { const te = s + (i + 1) * DS; if (now < te) break;
+        x += tok(r.d[i], x, y, { stroke: C.purple, dash: [5, 4], color: '#b9a6d8', alpha: clamp((now - te) / 2) }) + 8; }
+      break;
+    }
+    const u = clamp((now - ve) / 16);
+    for (let i = 0; i < r.acc; i++) x += tok(r.d[i], x, y, { stroke: C.green, fill: '#1f2e1c' }) + 8;
+    let xr = x; for (let i = r.acc; i < 5; i++) xr += tok(r.d[i], xr, y + 70 * ease(u), { stroke: C.red, color: C.red, strike: 1, alpha: 1 - u }) + 8;
+    x += tok(r.bonus, x, y, { stroke: C.yellow, fill: '#33301a', alpha: clamp(u * 3), scale: lerp(.5, 1, ease(clamp(u * 3))) }) + 8;
+  }
+  legend([['drafted', C.purple], ['accepted', C.green], ['rejected', C.red], ['bonus token from the target', C.yellow]], 80, 640, a);
+  T('The two models take turns, so each one idles while the other works (hatched).', 80, 720, { size: 26, u: P(t, 5.5, 6.8) });
+  stat(1520, 700, '73.1 tok/s', '1.94× AR · 2 GPUs', P(t, 11, 11.8));
+}},
+{ name: 'SSD', dur: 17, draw(t) {
+  header(t, '3 · Speculative speculative decoding (SSD)', 'While the target verifies, the draft already drafts the next round, for every outcome it expects.');
+  const X0 = 300, X1 = 1500, span = 172, tx = m => X0 + m * (X1 - X0) / span, now = lerp(0, span, clamp((t - 2) / 12.5)), a = P(t, 1, 1.8);
+  laneLabel('Draft', 'Qwen3-0.6B · own GPU', 230, a); laneLabel('Target', 'Qwen3-32B · 2 GPUs', 330, a); axis(tx, span, 375, 25, a);
+  SSD_S.forEach(r => {
+    seg(tx, 230, 46, r.vs, r.ve + HIT_W - .4, now, { color: C.purple, label: 'pre-draft 24 guesses' });
+    if (!r.hit) seg(tx, 230, 46, r.ve + HIT_W, r.ve + r.w - .4, now, { color: C.gold, label: 'redraft' });
+    seg(tx, 330, 46, r.vs, r.ve - .4, now, { color: C.blue, label: 'verify' });
+    seg(tx, 330, 46, r.ve, r.ve + r.w, now, { hatch: 1, color: r.hit ? C.green : C.red, label: r.hit ? '' : 'wait 21 ms', lc: C.red });
+    if (now >= r.ve) T(r.hit ? '✓ hit' : '✗ miss', tx(r.ve), 280, { size: 19, align: 'center', color: r.hit ? C.green : C.red, alpha: clamp((now - r.ve) / 3) });
+  });
+  cursor(tx, now, span, 195, 360);
+  // outcome cache: 8 accepted lengths × 3 guesses of the next token
+  const ga = P(t, 2.5, 3.5), gx = k => 360 + k * 78, gy = j => 700 - j * 32;
+  T('outcome cache', 80, 560, { size: 26, alpha: ga });
+  T('column = draft tokens accepted (k)', 80, 595, { size: 17, color: C.grey, alpha: ga });
+  T('dot = a guess of the next token', 80, 620, { size: 17, color: C.grey, alpha: ga });
+  const cur = SSD_S.filter(r => r.vs <= now).pop();
+  const filled = cur ? Math.floor(clamp((now - cur.vs) / (VER + HIT_W)) * 24) : 0;
+  for (let k = 0; k < 8; k++) {
+    T(String(k), gx(k), 748, { size: 18, color: C.grey, align: 'center', alpha: ga });
+    for (let j = 0; j < 3; j++) { const on = k * 3 + j < filled; dot(gx(k), gy(j), 10, { fill: on ? C.purple : null, stroke: on ? C.purple : C.dim, alpha: ga }); }
+  }
+  const done = SSD_S.filter(r => r.ve <= now).pop();
+  if (done) {
+    const u = clamp((now - done.ve) / 4), n = SSD_S.indexOf(done) + 1;
+    if (done.hit) dot(gx(done.k), gy(done.j), 16 + 10 * (1 - u), { stroke: C.green, lw: 4 });
+    else { dot(gx(done.k), gy(3), 10, { fill: '#3a1d1d', stroke: C.red, lw: 3 }); T('✗', gx(done.k), gy(3) - 30, { size: 24, color: C.red, align: 'center' }); }
+    T(`round ${n}: target kept ${done.k} draft token${done.k === 1 ? '' : 's'} + 1 new token`, 1040, 590, { size: 22 });
+    T(done.hit ? 'hit: the next round was already drafted (wait ≈ 2 ms)' : 'miss: nobody guessed it, draft starts over (wait ≈ 21 ms)', 1040, 625, { size: 20, color: done.hit ? C.green : C.red });
+  }
+  stat(1520, 720, '105.0 tok/s', '2.8× AR · 1.44× SD · hit rate 0.74 · 3 GPUs', P(t, 15, 15.8));
+}},
+{ name: 'Fan-out', dur: 28, draw(t) {
+  header(t, '4 · Where to spend the 24 pre-draft slots', 'Same SSD engine, same budget: only the fan-out list (slots per k) changes.');
+  const T0 = 2.4, STEP = 4.2, a = P(t, 1, 1.8);
+  let pi = -1; POL.forEach((_, i) => { if (t >= T0 + i * STEP) pi = i; });
+  const cx = k => 200 + k * 105;
+  const dpos = (L, i) => { let k = 0, c = i; while (c >= L[k]) { c -= L[k]; k++; } return [cx(k) + ((c % 3) - 1) * 26, 690 - Math.floor(c / 3) * 26]; };
+  line(150, 718, 990, 718, { color: C.dim, alpha: a });
+  for (let k = 0; k < 8; k++) T(String(k), cx(k), 742, { size: 20, color: C.grey, align: 'center', alpha: a });
+  T('k = draft tokens the target accepts (7 = all of them)', 570, 775, { size: 19, color: C.grey, align: 'center', alpha: a });
+  T('budget: 24 pre-draft slots', 200, 290, { size: 24, alpha: a * (1 - P(t, T0, T0 + .6)) });
+  for (let i = 0; i < 24; i++) {
+    const pile = [200 + i * 30, 340]; let x = pile[0], y = pile[1];
+    if (pi >= 0) { const t0 = T0 + pi * STEP + i * .012, u = P(t, t0, t0 + .9);
+      const from = pi === 0 ? pile : dpos(POL[pi - 1].L, i), to = dpos(POL[pi].L, i);
+      x = lerp(from[0], to[0], u); y = lerp(from[1], to[1], u) - 50 * Math.sin(Math.PI * u); }
+    dot(x, y, 10, { fill: C.teal, alpha: a });
+  }
+  if (pi >= 0) T('F = [' + POL[pi].L.join(', ') + ']', 570, 820, { size: 24, mono: true, align: 'center', color: C.yellow, alpha: P(t, T0 + pi * STEP, T0 + pi * STEP + .6) });
+  POL.forEach((p, i) => {
+    const ra = P(t, T0 + i * STEP + .5, T0 + i * STEP + 1.3); if (ra <= 0) return;
+    const y = 225 + i * 105, cur = i === pi;
+    if (cur) R(1088, y - 34, 6, 86, { fill: C.yellow });
+    T(p.n, 1110, y - 14, { size: 26, mono: true, color: cur ? C.white : C.grey, alpha: ra });
+    T(p.s, 1110, y + 15, { size: 17, color: C.grey, alpha: ra });
+    const bw = 200 * p.hit * ra; R(1110, y + 32, bw, 10, { fill: C.teal, r: 3 });
+    T('hit ' + p.hit.toFixed(2), 1110 + bw + 10, y + 37, { size: 16, color: C.teal, alpha: ra });
+    T(p.tps.toFixed(1), 1540, y - 14, { size: 30, align: 'right', color: C.yellow, alpha: ra });
+    T('tok/s', 1540, y + 15, { size: 16, align: 'right', color: C.grey, alpha: ra });
+  });
+  const ea = P(t, T0 + 5 * STEP - .2, T0 + 5 * STEP + .8);
+  T('best fixed list: +1.9% over uniform', 1110, 735, { size: 22, color: C.gold, alpha: ea });
+  T('3/5 of misses follow an early rejection (k = 0, 1);', 1110, 768, { size: 16, color: C.grey, alpha: ea });
+  T('static DP already moves slots there', 1110, 792, { size: 16, color: C.grey, alpha: ea });
+}},
+{ name: 'Empirical DP', dur: 30, draw(t) {
+  header(t, '5 · Fitting the fan-out with a dynamic program', 'Measure what every guess is worth on engine traces, then buy the best 24.');
+  const cw = 74, ch = 52, gx0 = 200, gy0 = 235, a = P(t, 1, 1.8);
+  T('gain[k][j]: share of rounds won by the j-th ranked guess at depth k', gx0, 190, { size: 20, color: C.grey, alpha: a });
+  for (let j = 0; j < 8; j++) T('j=' + (j + 1), gx0 + j * cw + cw / 2, gy0 - 14, { size: 16, color: C.grey, align: 'center', alpha: a });
+  GAIN.forEach((row, k) => { const ra = P(t, 1.6 + k * .25, 2.2 + k * .25), y = gy0 + k * ch;
+    T('k=' + k, gx0 - 16, y + ch / 2, { size: 18, color: C.grey, align: 'right', alpha: ra });
+    row.forEach((g, j) => { const x = gx0 + j * cw;
+      R(x + 2, y + 2, cw - 4, ch - 4, { fill: `rgba(92,208,179,${Math.sqrt(g / 15.81) * .9})`, alpha: ra, r: 4 });
+      T(g.toFixed(1), x + cw / 2, y + ch / 2, { size: 16, align: 'center', color: g > 4 ? C.bg : C.white, alpha: ra }); }); });
+  T('3,352 calibration rounds, traced inside the engine · ranks 1–8 shown', gx0, gy0 + 8 * ch + 22, { size: 16, color: C.grey, alpha: a });
+  T('rule: guess j comes only with guesses 1 … j−1', 80, 745, { size: 22, u: P(t, 4.5, 5.7) });
+  T('D(k, m) = max over f of  D(k−1, m−f) + gain[k][1] + … + gain[k][f]', 80, 782, { size: 22, color: C.yellow, u: P(t, 5.7, 7.3) });
+  // DP sweep, one row per step: try every prefix length f, then keep the one the optimum uses.
+  // The optimum (EDP) comes from the full recurrence; the per-row sweep only depicts it.
+  const S0 = 8, RS = 1.15; let used = 0, cov = 0;
+  EDP.forEach((f, k) => { const s0 = S0 + k * RS, u = (t - s0) / RS; if (u <= 0) return; const y = gy0 + k * ch;
+    if (u < .7) { const ft = Math.min(8, Math.floor(u / .7 * 9));
+      R(gx0 - 4, y + 1, 8 * cw + 8, ch - 2, { fill: C.yellow, alpha: .06, r: 5 });
+      if (ft > 0) R(gx0 + 1, y + 1, ft * cw - 2, ch - 2, { stroke: C.grey, lw: 2, dash: [6, 5], r: 5 });
+      T('f=' + ft, gx0 + 8 * cw + 24, y + ch / 2, { size: 18, color: C.grey }); return; }
+    const v = P(t, s0 + .7 * RS, s0 + RS);
+    R(gx0 + 1, y + 1, f * cw - 2, ch - 2, { stroke: C.yellow, lw: 3, r: 5, alpha: v });
+    T(String(f), gx0 + 8 * cw + 24, y + ch / 2, { size: 22, color: C.yellow, alpha: v });
+    used += f; cov += GAIN[k].slice(0, f).reduce((x, y) => x + y, 0); });
+  T('F', gx0 + 8 * cw + 24, gy0 - 14, { size: 18, color: C.yellow, alpha: P(t, S0, S0 + .5) });
+  const ca = P(t, S0, S0 + .5);
+  T(`slots ${used} / 24`, 80, 826, { size: 20, color: C.grey, alpha: ca });
+  T(`calibration rounds covered ${cov.toFixed(1)}%`, 250, 826, { size: 20, color: C.yellow, alpha: ca });
+  T(`(uniform F = 3: ${cover([3, 3, 3, 3, 3, 3, 3, 3]).toFixed(1)}%)`, 590, 826, { size: 20, color: C.grey, alpha: P(t, S0 + 8 * RS, S0 + 8 * RS + .6) });
+  T('k = 7: one guess already wins 15.8% → 2 slots', 900, 205, { size: 19, alpha: P(t, 17.6, 18.4) });
+  T('k = 0: value spread over many ranks → 6 slots', 900, 237, { size: 19, alpha: P(t, 18.1, 18.9) });
+  // held-out replay
+  T('held-out hit rate · replay of 1,082 traced rounds', 900, 292, { size: 20, alpha: P(t, 19.2, 20) });
+  HELD.forEach(([n, h, col], i) => { const y = 330 + i * 42, g = P(t, 19.6 + i * .3, 20.6 + i * .3), bw = (h - .70) / .08 * 330 * g;
+    T(n, 1060, y, { size: 18, align: 'right', color: i === 3 ? C.yellow : C.white, alpha: g });
+    R(1074, y - 13, bw, 26, { fill: col, alpha: .85, r: 3 });
+    T((h * 100).toFixed(1) + '%', 1084 + bw, y, { size: 18, color: col, alpha: g }); });
+  T('axis from 70%', 1074, 492, { size: 14, color: C.grey, alpha: P(t, 21, 21.6) });
+  // GPU check, zoomed axis with min-max whiskers
+  const lo = 97, hi = 101.5, gxs = v => 1074 + (v - lo) / (hi - lo) * 400;
+  T('GPU · 128-token outputs · 3 runs each (tok/s)', 900, 540, { size: 20, alpha: P(t, 22.2, 23) });
+  GPU128.forEach(([n, m, mn, mx, col], i) => { const y = 580 + i * 42, g = P(t, 22.6 + i * .3, 23.6 + i * .3);
+    T(n, 1060, y, { size: 18, align: 'right', color: i === 3 ? C.yellow : C.white, alpha: g });
+    R(1074, y - 13, (gxs(m) - 1074) * g, 26, { fill: col, alpha: .85, r: 3 });
+    if (g >= 1) { line(gxs(mn), y, gxs(mx), y, { color: C.white, lw: 2 }); line(gxs(mn), y - 7, gxs(mn), y + 7, { color: C.white, lw: 2 }); line(gxs(mx), y - 7, gxs(mx), y + 7, { color: C.white, lw: 2 }); }
+    T(m.toFixed(1), gxs(mx) + 10, y, { size: 18, color: col, alpha: g }); });
+  T(`axis from ${lo} tok/s · whiskers: min–max`, 1074, 742, { size: 14, color: C.grey, alpha: P(t, 24, 24.6) });
+  T('+0.5 pt in replay, a tie on GPU:', 900, 790, { size: 21, color: C.gold, u: P(t, 25, 26) });
+  T('a fixed list is already near its limit (+1.9% best).', 900, 822, { size: 21, color: C.gold, u: P(t, 25.6, 26.8) });
+}},
+{ name: 'Cost', dur: 16, draw(t) {
+  header(t, '6 · One cost model: the hit rate is the lever', 'Every policy pays the same price per hit and per miss.');
+  const a = P(t, .8, 1.6), px = h => 150 + h * 620, py = w => 760 - w * 28;
+  line(150, 760, 770, 760, { color: C.grey, alpha: a }); line(150, 760, 150, 200, { color: C.grey, alpha: a });
+  for (const h of [0, .2, .4, .6, .8, 1]) T(h.toFixed(1), px(h), 784, { size: 16, color: C.grey, align: 'center', alpha: a });
+  for (const w of [0, 5, 10, 15, 20]) T(String(w), 136, py(w), { size: 16, color: C.grey, align: 'right', alpha: a });
+  T('hit rate', 460, 815, { size: 20, color: C.grey, align: 'center', alpha: a });
+  T('target wait per round (ms)', 150, 180, { size: 20, color: C.grey, alpha: a });
+  PTS.forEach(([n, h, w], i) => { const u = P(t, 1.8 + i * .15, 2.3 + i * .15);
+    dot(px(h), py(w), 7 * u, { fill: C.teal });
+    if (n) T(n, px(h) + (i ? 12 : -12), py(w) + (i ? -18 : 22), { size: 16, color: C.grey, align: i ? 'left' : 'right', alpha: u }); });
+  const u = P(t, 4, 6), h0 = .1, h1 = lerp(h0, .95, u), f = h => HIT_W * h + MISS_W * (1 - h);
+  if (u > 0) line(px(h0), py(f(h0)), px(h1), py(f(h1)), { color: C.yellow, lw: 3 });
+  T('wait ≈ 2.1 ms × hit + 20.8 ms × miss', 330, 240, { size: 26, color: C.yellow, u: P(t, 5.5, 7) });
+  T('+1 hit-rate point ≈ +0.4% tok/s', 330, 275, { size: 20, color: C.grey, alpha: P(t, 6.5, 7.3) });
+  CLIFF.forEach(([n, h, w], i) => { const v = P(t, 8 + i * .3, 8.5 + i * .3); dot(px(h), py(w), 8 * v, { fill: C.red }); T(n, px(h) + 12, py(w) + 4, { size: 16, color: C.red, alpha: v }); });
+  T('budget > 32 slots: off the line,', 790, 395, { size: 19, color: C.red, align: 'right', alpha: P(t, 8.6, 9.4) });
+  T('slower draft step: even a hit waits', 790, 422, { size: 19, color: C.red, align: 'right', alpha: P(t, 8.6, 9.4) });
+  T('perfect hit rate: at most ≈ 16% above uniform SSD', 330, 307, { size: 20, color: C.gold, alpha: P(t, 7.2, 8) });
+  // budget sweep
+  T('uniform budget sweep (tok/s)', 930, 215, { size: 22, alpha: P(t, 9.5, 10.2) });
+  SWEEP.forEach(([v, hr, ds], i) => { const x = 930 + i * 95, g = P(t, 10 + i * .25, 11 + i * .25), hgt = v * 4.2 * g, col = i < 4 ? C.teal : C.red;
+    R(x, 760 - hgt, 62, hgt, { fill: col, alpha: .85, r: 3 });
+    T(v.toFixed(1), x + 31, 745 - hgt, { size: 17, align: 'center', color: col, alpha: g });
+    T(hr.toFixed(2), x + 31, 780 - hgt, { size: 15, align: 'center', color: C.bg, alpha: g });
+    T(ds.toFixed(1), x + 31, 742, { size: 14, align: 'center', color: C.bg, alpha: g });
+    T('F=' + (i + 1), x + 31, 784, { size: 17, align: 'center', color: C.grey, alpha: g });
+    T(8 * (i + 1) + ' slots', x + 31, 806, { size: 14, align: 'center', color: C.grey, alpha: g }); });
+  const da = P(t, 11.5, 12.2); line(1293, 270, 1293, 815, { color: C.grey, dash: [3, 5], lw: 1.5, alpha: da });
+  T('32 slots', 1293, 258, { size: 15, color: C.grey, align: 'center', alpha: da });
+  T('in bars: hit rate (top) · draft step ms (bottom)', 930, 250, { size: 15, color: C.grey, alpha: P(t, 11, 11.6) });
+  T('past 32 slots the draft step is ~4 ms slower: tok/s −12%', 930, 840, { size: 16, color: C.grey, alpha: P(t, 12.5, 13.3) });
+}},
+{ name: 'Suffix', dur: 18, draw(t) {
+  header(t, '7 · Suffix decoding inside SSD', 'A model-free drafter: copy what followed the same text earlier in the context.');
+  const a = P(t, 1.2, 2), x0 = 270, xs = row => { let x = x0; return row.map(s => { const p = x; x += tokW(s) + 8; return p; }); };
+  const cx = xs(CTX), nx = xs(NOW), y1 = 240, y2 = 360;
+  T('context', 80, y1, { size: 20, color: C.grey, alpha: a }); T('generating', 80, y2, { size: 20, color: C.grey, alpha: a });
+  const hlN = P(t, 3, 3.8), hlC = P(t, 4, 4.8), hlP = P(t, 5.2, 5.8);
+  CTX.forEach((s, i) => tok(s, cx[i], y1, { alpha: a, stroke: i >= 4 && i <= 6 && hlC > 0 ? C.yellow : i === 7 && hlP > 0 ? C.gold : C.grey }));
+  NOW.forEach((s, i) => tok(s, nx[i], y2, { alpha: a, stroke: i >= 4 && hlN > 0 ? C.yellow : C.grey }));
+  if (hlC > 0) { // link the matching suffixes
+    const ax = (cx[4] + cx[7]) / 2, bx = (nx[4] + nx[6] + tokW(NOW[6])) / 2;
+    line(bx, y2 - 22, lerp(bx, ax, hlC), lerp(y2 - 22, y1 + 22, hlC), { color: C.yellow, dash: [6, 5] });
+  }
+  const m = P(t, 5.6, 6.8);
+  if (m > 0) { const tx0 = cx[7], ty0 = y1, tx1 = nx[6] + tokW(NOW[6]) + 8;
+    tok(CTX[7], lerp(tx0, tx1, m), lerp(ty0, y2, m) - 60 * Math.sin(Math.PI * m), { stroke: C.gold, dash: [5, 4], fill: '#33291a' }); }
+  T('the suffix tree proposes "Paris"} with no model call', 80, 440, { size: 24, u: P(t, 6.5, 7.6) });
+  const ca = P(t, 8, 8.8), cb = P(t, 9.3, 10.1);
+  R(80, 485, 700, 140, { stroke: C.dim, alpha: ca, r: 10 }); R(820, 485, 700, 140, { stroke: C.dim, alpha: cb, r: 10 });
+  T('Use 1 · fan-out nomination', 104, 518, { size: 24, alpha: ca });
+  T('add the copied token as one more pre-draft guess', 104, 554, { size: 19, color: C.grey, alpha: ca });
+  T('hit rate −0.9 … +0.1 pt (proxy) · −1.0% tok/s (paper)', 104, 594, { size: 19, color: C.red, alpha: ca });
+  T('Use 2 · draft on miss', 844, 518, { size: 24, alpha: cb });
+  T('on a miss, take the copy instead of waiting for a redraft', 844, 554, { size: 19, color: C.grey, alpha: cb });
+  T('−0.6% (paper prompts) · +0.9 … +2.6% (agent traces)', 844, 594, { size: 19, color: C.gold, alpha: cb });
+  const wa = P(t, 11.3, 12);
+  T('Why so little? Share of positions (CPU replay of paper prompts):', 80, 680, { size: 22, alpha: wa });
+  const b1 = P(t, 12, 13.2), b2 = P(t, 13, 14);
+  T('draft ✓  suffix ✓', 80, 728, { size: 20, color: C.grey, alpha: b1 }); R(330, 716, 24 * 25 * b1, 24, { fill: C.teal, r: 3 });
+  T('24%', 342 + 600 * b1, 728, { size: 20, color: C.teal, alpha: b1 });
+  T('draft ✗  suffix ✓', 80, 774, { size: 20, color: C.grey, alpha: b2 }); R(330, 762, 0.6 * 25 * b2, 24, { fill: C.yellow, r: 2 });
+  T('0.6%', 357, 774, { size: 20, color: C.yellow, alpha: b2 });
+  T('The tree mostly copies tokens', 1030, 730, { size: 26, color: C.yellow, u: P(t, 14.3, 15.3) });
+  T('the draft already gets right.', 1030, 768, { size: 26, color: C.yellow, u: P(t, 14.8, 15.8) });
+}},
+{ name: 'Summary', dur: 16, draw(t) {
+  header(t, '8 · Putting it together', 'Measured decode tok/s · 128 prompts × 512 tokens · whiskers: min–max over repetitions.');
+  const sx = 5.0, bx = 420;
+  T('per GPU', 1075, 162, { size: 17, color: C.grey, align: 'right', alpha: P(t, 1, 1.8) });
+  SUM.forEach(([n, v, mn, mx, col, pg], i) => { const y = 192 + i * 50, g = P(t, 1.4 + i * .35, 2.4 + i * .35);
+    T(n, bx - 16, y, { size: 21, align: 'right', alpha: g });
+    R(bx, y - 16, v * sx * g, 32, { fill: col, alpha: .85, r: 4 });
+    if (g >= 1) line(bx + mn * sx, y, bx + mx * sx, y, { color: C.white, lw: 2 });
+    T(v.toFixed(1), bx + v * sx * g + 12, y, { size: 21, color: col, alpha: g });
+    T(pg, 1075, y, { size: 19, color: C.grey, align: 'right', alpha: g }); });
+  // zoom on the SSD options: the gaps are a few tok/s, the whiskers a fraction of one
+  const za = P(t, 5, 6), lo = 103, hi = 108, zy = v => 560 - (v - lo) / (hi - lo) * 330, ZB = SUM.slice(5);
+  T('zoom: SSD options', 1160, 175, { size: 20, alpha: za });
+  line(1160, 560, 1540, 560, { color: C.grey, alpha: za }); line(1160, 560, 1160, 220, { color: C.grey, alpha: za });
+  for (let v = lo; v <= hi; v++) T(String(v), 1150, zy(v), { size: 14, color: C.grey, align: 'right', alpha: za });
+  ZB.forEach(([n, v, mn, mx, col], i) => { const x = 1180 + i * 92, g = P(t, 5.6 + i * .3, 6.6 + i * .3), top = lerp(560, zy(v), g);
+    R(x, top, 64, 560 - top, { fill: col, alpha: .85, r: 3 });
+    if (g >= 1) { line(x + 32, zy(mn), x + 32, zy(mx), { color: C.white, lw: 2 }); line(x + 24, zy(mn), x + 40, zy(mn), { color: C.white, lw: 2 }); line(x + 24, zy(mx), x + 40, zy(mx), { color: C.white, lw: 2 }); }
+    T(v.toFixed(1), x + 32, zy(mx) - 16, { size: 16, align: 'center', color: col, alpha: g });
+    T(n.replace('SSD + ', '').replace('SSD ', '').replace(' on a miss', ''), x + 32, 580, { size: 14, align: 'center', color: C.grey, alpha: g }); });
+  T('axis from 103 tok/s', 1160, 606, { size: 14, color: C.grey, alpha: za });
+  T('1.  Overlap hides the draft; what is left is the wait, and a miss costs ~10× a hit.', 80, 690, { size: 26, u: P(t, 7.5, 9) });
+  T('2.  Hit rate is the lever: the best fixed list gives +1.9%; a suffix tree ≈ 0 (≤ 3% on agent traces).', 80, 738, { size: 26, u: P(t, 9.2, 10.7) });
+  T('3.  Per GPU, SSD (35.0) does not beat SD (36.6): it buys latency with a third GPU.', 80, 786, { size: 26, u: P(t, 10.9, 12.4) });
+}},
+];
+
+// ---------- loop ----------
+const TOTAL = scenes.reduce((s, x) => s + x.dur, 0);
+let clock = 0, last = null, paused = false;
+const h = location.hash.match(/t=([\d.]+)/); if (h) clock = +h[1] % TOTAL;
+function chrome(ci, t) {
+  const x0 = 80, x1 = 1520, y = 866; let x = x0;
+  scenes.forEach((s, i) => { const w = (x1 - x0) * s.dur / TOTAL, f = i < ci ? 1 : i > ci ? 0 : t / s.dur;
+    R(x + 2, y, w - 4, 5, { fill: C.dim, r: 2 }); R(x + 2, y, (w - 4) * f, 5, { fill: i === ci ? C.blue : '#40555f', r: 2 });
+    T(s.name, x + w / 2, y + 20, { size: 13, align: 'center', color: i === ci ? C.white : C.grey }); x += w; });
+  if (paused) T('❚❚ paused · space or click to resume', 1520, 36, { size: 16, color: C.grey, align: 'right' });
+}
+function render() {
+  const s = cv.width / W; ctx.setTransform(s, 0, 0, s, 0, 0); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  let t = clock, i = 0; while (i < scenes.length - 1 && t >= scenes[i].dur) { t -= scenes[i].dur; i++; }
+  const sc = scenes[i]; ctx.save(); ctx.globalAlpha = Math.min(P(t, 0, .5), 1 - P(t, sc.dur - .5, sc.dur)); sc.draw(t); ctx.restore();
+  chrome(i, t);
+}
+function frame(ts) {
+  if (last !== null && !paused) clock = (clock + Math.min(.1, (ts - last) / 1000)) % TOTAL;
+  last = ts; render(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  if (y > 850 && x >= 80 && x <= 1520) clock = (x - 80) / 1440 * TOTAL; else paused = !paused; });
+addEventListener('keydown', e => { if (e.code === 'Space') { paused = !paused; e.preventDefault(); } });
+</script>
+</body>
+</html>

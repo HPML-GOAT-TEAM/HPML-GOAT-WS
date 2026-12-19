@@ -15,7 +15,7 @@
   - Begum Cicekdag (bc2975, GitHub: [@bcicekdag](https://github.com/bcicekdag)): n-gram fallback on a cache miss [confirm]
   - Bartu Koksal (bk3024, GitHub: [@T-I-C-E2002](https://github.com/T-I-C-E2002)): adaptive fan-out at scale, independent hit-rate simulator [confirm]
   - Jason Lin (jl7677, GitHub: [@jaxon3062](https://github.com/jaxon3062)): SSD reproduction on 4 x A100, suffix decoding in SSD, agent-trace benchmark, fan-out policy runs, result analysis and report
-  - Jack Lee (jl7748, GitHub: [@jacklee5](https://github.com/jacklee5)): [main contribution]
+  - Jack Lee (jl7748, GitHub: [@jacklee5](https://github.com/jacklee5)): Profiling and analysis of traces
 
 ### Contribution Statements
 
@@ -25,7 +25,7 @@
 - **Begum Cicekdag:** I looked into alternative fast speculators as an a replacement to random selection at high batch sizes, specifically the Infini-gram paper. I realized while implementing that indexing just the prompt and accepted tokens was nearly the same as Suffix Decode. On the other hand, building a global index increased memory requirements and speculation time making this approach not very useful.
 - **Bartu Koksal:** I have written adaptive fan-out tests for all 4 different policy testing and the browser interface for representation showing the token differences for different policies against autoregression. I helped with theoretical and mathematical analysis of why SSD works and how we can work with geometric distribution as well.
 - **Jason Lin:** I reproduced the AR, SD and SSD baselines on our 4 x A100 setup, then integrated suffix decoding into SSD's draft process (fan-out nomination, drafting on a miss, drafting always) and tested it. I built the agent-trace benchmark (`build_agent_dataset.py`, `run_agent_bench.py`) and wired the other fan-out strategies into the engine through `run_policy_bench.py`, and ran those experiments. I led the result comparison and analysis (workflow steps 06 to 08) and wrote the report.
-- **Jack Lee:** [statement]
+- **Jack Lee:** I have worked extensively to do profiling and getting the traces and do the measurements for idle time and cache-misses for the SSD runs. 
 
 ## Submission Links
 

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Reports GPU use and logins to the GPU infra app every 5 minutes (run by gpu-infra-report.timer).
+
+The app uses these reports to stop the VM when it is idle and to count GPU hours per Linux
+account. If the app answers with a message (lease ending, shutting down), it's broadcast to
+everyone logged in with `wall`.
+
+Config: /etc/gpu-infra.env with GPU_INFRA_URL and GPU_INFRA_TOKEN. Standard library only.
+"""
+import json
+import os
+import pwd
+import subprocess
+import sys
+import urllib.request
+
+
+def run(*cmd: str) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def csv(*cmd: str) -> list[list[str]]:
+    return [[c.strip() for c in line.split(",")] for line in run(*cmd).splitlines() if line.strip()]
+
+
+def owner(pid: str) -> str:
+    try:
+        return pwd.getpwuid(os.stat(f"/proc/{pid}").st_uid).pw_name
+    except (OSError, KeyError):
+        return "?"
+
+
+def num(v: str) -> float:
+    try:
+        return float(v)
+    except ValueError:
+        return 0.0
+
+
+def main() -> int:
+    url = os.environ["GPU_INFRA_URL"].rstrip("/") + "/api/heartbeat"
+    token = os.environ["GPU_INFRA_TOKEN"]
+
+    gpus, index_of = [], {}
+    for idx, uuid, util, used, total in csv(
+        "nvidia-smi", "--query-gpu=index,uuid,utilization.gpu,memory.used,memory.total",
+        "--format=csv,noheader,nounits",
+    ):
+        index_of[uuid] = int(idx)
+        gpus.append({"index": int(idx), "util": num(util), "memUsedMiB": num(used), "memTotalMiB": num(total)})
+
+    procs = [
+        {"user": owner(pid), "gpu": index_of.get(uuid, -1), "memMiB": num(mem)}
+        for uuid, pid, mem in csv(
+            "nvidia-smi", "--query-compute-apps=gpu_uuid,pid,used_memory", "--format=csv,noheader,nounits"
+        )
+    ]
+
+    # logind sessions include ssh logins without a terminal (VS Code Remote); `who` is the fallback.
+    users = {line.split()[2] for line in run("loginctl", "list-sessions", "--no-legend").splitlines() if len(line.split()) > 2}
+    users |= {line.split()[0] for line in run("who").splitlines() if line.strip()}
+    users.discard("root")
+
+    body = json.dumps({"gpus": gpus, "users": sorted(users), "procs": procs}).encode()
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"authorization": f"Bearer {token}", "content-type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as res:
+            reply = json.load(res)
+    except Exception as e:  # noqa: BLE001 - report and let the timer try again
+        print(f"heartbeat failed: {e}", file=sys.stderr)
+        return 1
+
+    if reply.get("message"):
+        run("wall", reply["message"])
+    print(f"reported {len(gpus)} GPUs, {len(procs)} GPU processes, users: {', '.join(sorted(users)) or 'none'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

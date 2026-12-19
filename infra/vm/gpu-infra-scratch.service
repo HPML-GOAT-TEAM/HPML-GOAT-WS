@@ -1,0 +1,12 @@
+[Unit]
+Description=Mount local NVMe drives at /scratch
+After=local-fs.target
+ConditionVirtualization=!container
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/gpu-infra-scratch
+
+[Install]
+WantedBy=multi-user.target

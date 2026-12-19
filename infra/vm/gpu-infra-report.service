@@ -1,0 +1,9 @@
+[Unit]
+Description=Report GPU use and logins to the GPU infra app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/gpu-infra.env
+ExecStart=/usr/local/bin/gpu-infra-report

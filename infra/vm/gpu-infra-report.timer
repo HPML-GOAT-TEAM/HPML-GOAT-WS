@@ -1,0 +1,10 @@
+[Unit]
+Description=Report to the GPU infra app every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

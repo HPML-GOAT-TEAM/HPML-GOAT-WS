@@ -1,0 +1,9 @@
+# Copy to .dev.vars for `npm run dev`. Never commit .dev.vars.
+AZURE_MOCK=1
+MOCK_TRANSITION_SECONDS=8
+DEV_USER=dev@example.com
+HEARTBEAT_TOKEN=dev-token
+TICK_SECONDS=5
+AZURE_TENANT_ID=unused-in-mock
+AZURE_CLIENT_ID=unused-in-mock
+AZURE_CLIENT_SECRET=unused-in-mock

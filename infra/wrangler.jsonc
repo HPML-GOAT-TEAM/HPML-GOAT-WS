@@ -1,0 +1,47 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gpu-infra",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "gpu.example.com", "custom_domain": true }],
+  "durable_objects": {
+    "bindings": [{ "name": "GPU_INFRA", "class_name": "GpuInfra" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GpuInfra"] }],
+  "triggers": {
+    // every 10 min: check the VM even if nobody started it from the app
+    // every 6 h: pull real spend from Azure Cost Management
+    "crons": ["*/10 * * * *", "17 */6 * * *"]
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "AZURE_SUBSCRIPTION_ID": "00000000-0000-0000-0000-000000000000",
+    "AZURE_RESOURCE_GROUP": "gpu-infra",
+    "AZURE_VM_NAME": "gpu-infra",
+    "VM_LABEL": "8 × A100 80 GB (Standard_ND96amsr_A100_v4)",
+    // Example hourly price only. Look up the price for your region and size before deploying.
+    // See https://azure.microsoft.com/pricing/details/virtual-machines/linux/
+    "HOURLY_RATE_USD": "10.00",
+    "BUDGET_USD": "1000",
+    // spend counted from this date (Azure cost query start)
+    "BUDGET_START": "2026-01-01",
+    "DEFAULT_LEASE_HOURS": "4",
+    "MAX_LEASE_HOURS": "12",
+    "IDLE_MINUTES": "30",
+    "GPU_ACTIVE_UTIL": "10",
+    "LOGINS_COUNT_AS_ACTIVE": "1",
+    "TICK_SECONDS": "60",
+    "PUBLIC_URL": "https://gpu.example.com",
+    "SSH_HOSTNAME": "gpu-ssh.example.com",
+    "TERMINAL_URL": "https://gpu-ssh.example.com",
+    // Zero Trust > Settings > Custom pages: <team>.cloudflareaccess.com
+    "ACCESS_TEAM_DOMAIN": "YOUR-TEAM.cloudflareaccess.com",
+    // Zero Trust > Access > Applications > gpu.example.com > Application Audience (AUD) Tag
+    "ACCESS_AUD": "YOUR-APPLICATION-AUDIENCE-TAG",
+    // optional second allowlist (comma separated). Access policy is the main one.
+    "ALLOWED_EMAILS": ""
+  }
+  // secrets (wrangler secret put): AZURE_TENANT_ID, AZURE_CLIENT_ID, OIDC_PRIVATE_JWK, HEARTBEAT_TOKEN
+  // AZURE_CLIENT_SECRET is only needed if you use an app registration instead of OIDC_PRIVATE_JWK.
+}

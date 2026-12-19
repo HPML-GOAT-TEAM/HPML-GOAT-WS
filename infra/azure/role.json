@@ -1,0 +1,12 @@
+{
+  "Name": "GPU infra operator",
+  "IsCustom": true,
+  "Description": "Read, start and deallocate VMs in the gpu-infra resource group. Nothing else.",
+  "Actions": [
+    "Microsoft.Compute/virtualMachines/read",
+    "Microsoft.Compute/virtualMachines/start/action",
+    "Microsoft.Compute/virtualMachines/deallocate/action"
+  ],
+  "NotActions": [],
+  "AssignableScopes": ["/subscriptions/SUBSCRIPTION_ID/resourceGroups/gpu-infra"]
+}
